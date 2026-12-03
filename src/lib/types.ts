@@ -299,6 +299,15 @@ export interface SearchResult {
   thumbnail: string | null;
 }
 
+/** Morceau trouvé par la reconnaissance d'un son (`recognize::Recognized`). */
+export interface RecognizedSong {
+  title: string;
+  artist: string;
+  album: string | null;
+  release_date: string | null;
+  link: string | null;
+}
+
 export interface FetchJobUpdate {
   id: string;
   state: FetchJobState;

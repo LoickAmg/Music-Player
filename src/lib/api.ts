@@ -24,6 +24,7 @@ import type {
   RepeatMode,
   NearbyPeer,
   ScanProgress,
+  RecognizedSong,
   SearchResult,
   ShareImportResult,
   ShareItem,
@@ -57,6 +58,8 @@ export const api = {
   fetchCancel: (id: string) => invoke<void>("fetch_cancel", { id }),
   /** Recherche de la page Télécharger : résultats à choisir, rien n'est téléchargé. */
   fetchSearch: (query: string) => invoke<SearchResult[]>("fetch_search", { query }),
+  /** Reconnaît un son à partir d'un extrait audio (AudD) ; `null` si rien ne correspond. */
+  recognizeSound: (audio: number[], token: string) => invoke<RecognizedSong | null>("recognize_sound", { audio, token }),
   /** Lit une playlist, un album ou un morceau Spotify depuis son lien (PC avec spotDL). */
   fetchReadLink: (url: string) => invoke<LinkPlaylist>("fetch_read_link", { url }),
   fetchReadMediaLink: (url: string) => invoke<MediaLink>("fetch_read_media_link", { url }),

@@ -60,6 +60,8 @@ const active = ref<SectionId>("mentions");
           <p>Envoie au service LRCLIB (lrclib.net) le titre, l’artiste, l’album et la durée du morceau écouté, et, si LRCLIB ne trouve rien, le titre et l’artiste au service de secours lyrics.ovh. Vous pouvez la couper dans Réglages → Paroles.</p>
           <h3>Partage</h3>
           <p>À proximité : envoi direct sur votre réseau Wi-Fi, non chiffré, après accord de la personne qui reçoit ; votre nom de profil y est visible des autres appareils (vous pouvez le masquer dans Réglages → Partage). À distance, avec un code : le contenu passe par le relais, chiffré de bout en bout, sans y être conservé.</p>
+          <h3>Reconnaître un son</h3>
+          <p>Sur demande seulement. L’extrait écouté au micro, ou le fichier choisi, est envoyé à AudD avec votre clé d’API ; il n’est gardé ni par l’appli ni par le relais.</p>
           <h3>Proches</h3>
           <p>Sur option. Le relais garde votre code d’ami, votre nom, votre photo, votre clé publique, les empreintes des jetons de vos proches et, le temps de les transmettre, vos demandes d’ajout. Ce que vous écoutez (titre, artiste, album) y reste une heure au plus et n’est lisible que par vos proches, si vous le partagez. Les messages sont chiffrés de bout en bout quand les deux appareils sont à jour, et gardés 60 jours pour vos autres appareils. Sur option aussi, votre nom et votre code peuvent être visibles des personnes de votre ville, d’après votre adresse IP (jamais votre position GPS), 10 minutes par annonce.</p>
           <h3>Appareils liés</h3>

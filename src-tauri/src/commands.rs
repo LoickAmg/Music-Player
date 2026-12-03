@@ -1957,3 +1957,9 @@ mod theme_pack_tests {
         assert!(valid_theme_pack("pas du json").is_err());
     }
 }
+
+/// Reconnaît un son à partir d'un extrait audio (micro ou fichier), via AudD (#26).
+#[tauri::command(async)]
+pub fn recognize_sound(audio: Vec<u8>, token: String) -> Result<Option<crate::recognize::Recognized>, String> {
+    crate::recognize::recognize(&audio, &token)
+}

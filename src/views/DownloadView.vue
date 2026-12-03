@@ -8,6 +8,7 @@ import { usePlaylistsStore } from "@/stores/playlists";
 import { useUiStore } from "@/stores/ui";
 import FetchJobs from "@/components/FetchJobs.vue";
 import Icon from "@/components/Icon.vue";
+import RecognizeSound from "@/components/RecognizeSound.vue";
 
 // Télécharger sans passer par l'import Spotify : un lien (YouTube, SoundCloud… lu par
 // yt-dlp), un lien Spotify (morceau, album ou playlist, lu sans spotDL puis chaque morceau
@@ -113,6 +114,12 @@ async function downloadResult(result: SearchResult) {
 }
 
 /** Entrée dans le champ : une recherche montre ses résultats, un lien se télécharge. */
+/** Un son reconnu devient une recherche « Artiste - Titre » prête à lancer. */
+function searchRecognized(query: string) {
+  input.value = query;
+  void runSearch();
+}
+
 function onEnter() {
   if (kind.value === "search" && canSearch.value) void runSearch();
   else void submit();
@@ -167,6 +174,8 @@ async function submit() {
   <div class="page">
     <h1 class="page-title">Télécharger</h1>
     <p class="page-sub">Un lien ou une recherche : le morceau arrive dans la bibliothèque.</p>
+
+    <RecognizeSound @search="searchRecognized" />
 
       <form class="card form" @submit.prevent="onEnter">
         <label class="field">

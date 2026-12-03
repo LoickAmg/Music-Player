@@ -20,6 +20,7 @@ pub mod fetch;
 pub mod playlists;
 pub mod power;
 pub mod queue;
+pub mod recognize;
 pub mod remote;
 pub mod sealed;
 pub mod session;
@@ -158,6 +159,7 @@ pub fn run() {
             commands::scan_library,
             fetch::commands::fetch_availability,
             fetch::commands::fetch_search,
+            commands::recognize_sound,
             fetch::commands::fetch_jobs,
             fetch::commands::fetch_enqueue,
             fetch::commands::fetch_cancel,

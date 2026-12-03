@@ -196,6 +196,7 @@ export function installTauriMock() {
         url: `https://www.youtube.com/watch?v=demo${String(i).padStart(7, "0")}`,
         thumbnail: null,
       })),
+    recognize_sound: () => ({ title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", release_date: "2020-03-20", link: null }),
     fetch_jobs: () => [],
     fetch_enqueue: () => [],
     fetch_cancel: () => undefined,
