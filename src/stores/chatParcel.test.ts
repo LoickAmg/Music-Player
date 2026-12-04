@@ -179,7 +179,8 @@ describe("plusieurs playlists envoyées d'un coup (#9)", () => {
     friends.enabled = true;
     friends.friends = [{ code: B.code, name: "Biggy03", avatar: null, readToken: TOKEN, since: 0, pubKey: await publicKey(B.secret) }];
     const list = (nom: string, n: number) => ({ type: "playlist" as const, nom, morceaux: Array.from({ length: n }, (_, i) => ({ titre: `${nom} ${i}`, artiste: "A", album: "" })) });
-    expect(await friends.sendPlaylists(B.code, [list("Été", 3), list("Longue", 320)], "deux playlists")).toBe(2);
+    // Sans morceaux de la bibliothèque rattachés : la liste seule, comme avant.
+    expect(await friends.sendPlaylists(B.code, [{ piece: list("Été", 3), trackIds: [] }, { piece: list("Longue", 320), trackIds: [] }], "deux playlists")).toBe(2);
     const lines = friends.conversations[B.code];
     expect(lines.map((l) => [l.texte, l.piece?.type === "playlist" ? l.piece.nom : null])).toEqual([
       ["deux playlists", "Été"],
@@ -190,4 +191,53 @@ describe("plusieurs playlists envoyées d'un coup (#9)", () => {
     expect(friends.batches).toEqual({});
     expect(friends.error).toBeNull();
   }, 30_000);
+});
+
+describe("playlist envoyée avec ses sons (retour du 05/12)", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("chaque son part avec la liste, et le proche reprend la playlist complète", async () => {
+    disk.archive = Uint8Array.from({ length: 200_000 }, (_, i) => (i * 7) & 0xff);
+    const friends = useFriendsStore();
+    friends.me = { ...A };
+    friends.enabled = true;
+    friends.friends = [{ code: B.code, name: "Biggy03", avatar: null, readToken: TOKEN, since: 0, pubKey: await publicKey(B.secret) }];
+    const morceaux = [
+      { titre: "Morose", artiste: "Damso", album: "QALF" },
+      { titre: "Macarena", artiste: "Damso", album: "Ipséité" },
+    ];
+    expect(await friends.sendPlaylistWithSounds(B.code, "ma playlist", { type: "playlist", nom: "Soirée", morceaux }, ["t1", "t2"])).toBe(true);
+    const line = friends.conversations[B.code][0];
+    const piece = line.piece as { type: "playlist"; morceaux: { colis?: { taille: number; cle: string } | null }[] };
+    expect(piece.morceaux.map((m) => m.colis?.taille)).toEqual([200_000, 200_000]);
+    expect(friends.error).toBeNull();
+    expect(friends.batches).toEqual({});
+    // Le relais ne voit que le message chiffré : ni le nom de la playlist, ni les clés des sons.
+    const box = JSON.stringify([...relay.storage(B.code).map.entries()]);
+    expect(box).not.toContain("Soirée");
+    expect(box).not.toContain(piece.morceaux[0].colis!.cle);
+
+    // Chez le proche : les deux sons sont repris (Reçus), un identifiant par morceau.
+    setActivePinia(createPinia());
+    useShareStore().relay = BASE;
+    const other = useFriendsStore();
+    other.me = { ...B };
+    other.friends = [{ code: A.code, name: "Mahouna", avatar: null, readToken: TOKEN, since: 0, pubKey: await publicKey(A.secret) }];
+    other.conversations = { [A.code]: [{ ...line, mine: false }] };
+    expect(await other.receivePlaylistSounds(A.code, line.at)).toEqual(["recu-1", "recu-1"]);
+    expect(other.conversations[A.code][0].recu).toEqual(["recu-1", "recu-1"]);
+  }, 30_000);
+
+  it("proche pas à jour : la liste seule, et on le dit", async () => {
+    const friends = useFriendsStore();
+    friends.me = { ...A };
+    friends.enabled = true;
+    friends.friends = [{ code: B.code, name: "Biggy03", avatar: null, readToken: TOKEN, since: 0, pubKey: null }];
+    await relay.post(B.code, "profil", { secret: B.secret, nom: "Biggy03" });
+    const morceaux = [{ titre: "Morose", artiste: "Damso", album: "QALF" }];
+    expect(await friends.sendPlaylistWithSounds(B.code, "", { type: "playlist", nom: "Soirée", morceaux }, ["t1"])).toBe(true);
+    const piece = friends.conversations[B.code][0].piece as { morceaux: { colis?: unknown }[] };
+    expect(piece.morceaux[0]).not.toHaveProperty("colis");
+    expect(friends.error).toMatch(/mettre Music Player à jour/);
+  });
 });

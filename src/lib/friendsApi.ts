@@ -67,8 +67,10 @@ export type Piece =
   | {
       type: "playlist";
       nom: string;
-      /** Les 300 premiers morceaux au plus (lus par toutes les versions). */
-      morceaux: { titre: string; artiste: string; album: string }[];
+      /** Les 300 premiers morceaux au plus (lus par toutes les versions). \`colis\` : le fichier
+       *  du son, joint quand la playlist part avec ses sons (40 au plus) ; ignoré par les
+       *  versions d'avant, qui gardent la liste des titres. */
+      morceaux: { titre: string; artiste: string; album: string; colis?: ParcelRef | null }[];
       /** Au-delà de 300 (#10) : nombre total, et liste complète dans un colis chiffré. */
       total?: number;
       colis?: ParcelRef | null;

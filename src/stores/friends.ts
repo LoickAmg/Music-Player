@@ -32,6 +32,9 @@ import { useShareStore } from "./share";
 export const MAX_TRACKS_AT_ONCE = 50;
 /** Playlists envoyées d'un coup au plus (#9). */
 export const MAX_PLAYLISTS_AT_ONCE = 20;
+/** Sons joints à une playlist envoyée dans la discussion : au-delà, seule la liste part (le
+ *  partage par code reste fait pour les très grosses playlists). */
+export const MAX_PLAYLIST_SOUNDS = 40;
 
 // Proches : on s'ajoute par code d'ami (ou depuis la liste des appareils du même Wi-Fi, ou
 // de sa ville sur option) ; l'ajout n'aboutit que si l'autre accepte. Chacun voit alors ce
@@ -50,7 +53,8 @@ export interface ChatLine {
   texte: string;
   piece: Piece | null;
   at: number;
-  /** Son joint reçu : morceaux importés ici (Musique/Music Player/Reçus). */
+  /** Son joint reçu : morceaux importés ici (Musique/Music Player/Reçus). Playlist reçue avec ses
+   *  sons : un identifiant par morceau de la liste (\`""\` si son fichier n'a pas pu être repris). */
   recu?: string[];
 }
 
@@ -627,9 +631,9 @@ export const useFriendsStore = defineStore("friends", {
     async sendTracks(code: string, tracks: Track[], texte: string): Promise<number> {
       return this.sendEach(code, tracks.slice(0, MAX_TRACKS_AT_ONCE), "son", (track, words) => this.sendTrack(code, track, words), texte);
     },
-    /** Plusieurs playlists d'un coup (#9) : une par message, comme un envoi seul (#10 compris). */
-    async sendPlaylists(code: string, pieces: Piece[], texte: string): Promise<number> {
-      return this.sendEach(code, pieces.slice(0, MAX_PLAYLISTS_AT_ONCE), "playlist", (piece, words) => this.sendPlaylist(code, words, piece), texte);
+    /** Plusieurs playlists d'un coup (#9) : une par message, chacune avec ses sons si possible. */
+    async sendPlaylists(code: string, items: { piece: Piece; trackIds: string[] }[], texte: string): Promise<number> {
+      return this.sendEach(code, items.slice(0, MAX_PLAYLISTS_AT_ONCE), "playlist", (item, words) => this.sendPlaylistWithSounds(code, words, item.piece, item.trackIds), texte);
     },
     /** Envoi un par un (sons ou playlists), avancement « 2 sur 5 », arrêt au premier refus. */
     async sendEach<T>(code: string, list: T[], kind: "son" | "playlist", send: (item: T, texte: string) => Promise<boolean>, texte = ""): Promise<number> {
@@ -692,6 +696,99 @@ export const useFriendsStore = defineStore("friends", {
       const ok = await this.sendWord(code, texte, sent);
       if (ok && warning) this.error = warning;
       return ok;
+    },
+    /**
+     * Playlist envoyée avec ses sons (retour du 05/12 : seule la liste des titres partait, et le
+     * proche n'avait rien à ajouter s'il n'avait pas déjà les morceaux). Chaque son part comme un
+     * son seul (fichier préparé, colis chiffré gardé 7 jours) et sa référence est jointe à son
+     * morceau dans la liste. Proche pas à jour, ou plus de 40 sons : la liste part seule, et on le
+     * dit. Un son trop lourd ou qui échoue ne bloque pas les autres.
+     */
+    async sendPlaylistWithSounds(code: string, texte: string, piece: Piece, trackIds: string[]): Promise<boolean> {
+      if (piece.type !== "playlist") return this.sendWord(code, texte, piece);
+      const friend = this.friends.find((f) => f.code === code);
+      if (!friend || !this.me || !this.base) return false;
+      if (!(await this.peerKey(code))) {
+        const ok = await this.sendPlaylist(code, texte, piece);
+        if (ok && !this.error) this.error = `${friend.name} doit mettre Music Player à jour pour recevoir les sons : seule la liste est envoyée.`;
+        return ok;
+      }
+      if (trackIds.length > MAX_PLAYLIST_SOUNDS || trackIds.length !== piece.morceaux.length) {
+        const ok = await this.sendPlaylist(code, texte, piece);
+        if (ok && !this.error && trackIds.length > MAX_PLAYLIST_SOUNDS) {
+          this.error = `Plus de ${MAX_PLAYLIST_SOUNDS} morceaux : seule la liste est envoyée. Pour les sons, utilisez « Partager » (par code).`;
+        }
+        return ok;
+      }
+      const who = { base: this.base, de: this.me.code, secret: this.me.secret };
+      const key = `out:${code}`;
+      const morceaux = piece.morceaux.map((m) => ({ ...m }));
+      let failed = 0;
+      this.batches = { ...this.batches, [code]: { done: 0, total: trackIds.length, kind: "son" } };
+      try {
+        for (const [i, trackId] of trackIds.entries()) {
+          this.parcels[key] = { done: 0, total: 0 };
+          let name: string | null = null;
+          try {
+            const file = await api.parcelPrepare(trackId);
+            name = file.name;
+            if (file.size > PARCEL_MAX_BYTES) throw new Error("fichier trop lourd");
+            morceaux[i].colis = await sendParcel(who, file.size, (offset, len) => api.parcelRead(file.name, offset, len), (done, total) => {
+              this.parcels[key] = parcelStep(this.parcels[key], done, total);
+            });
+          } catch {
+            failed++;
+          } finally {
+            if (name) void api.parcelForget(name).catch(() => {});
+            delete this.parcels[key];
+          }
+          this.batches = { ...this.batches, [code]: { done: i + 1, total: trackIds.length, kind: "son" } };
+        }
+      } finally {
+        const rest = { ...this.batches };
+        delete rest[code];
+        this.batches = rest;
+      }
+      const ok = await this.sendWord(code, texte, { ...piece, morceaux });
+      if (ok) {
+        const sent = trackIds.filter((_, i) => morceaux[i].colis);
+        if (sent.length) useShareStore().noteShared(sent, "envoye", { who: friend.name, via: "discussion" });
+        if (failed) this.error = `${failed} son${failed > 1 ? "s" : ""} sur ${trackIds.length} n'${failed > 1 ? "ont" : "a"} pas pu être joint${failed > 1 ? "s" : ""} : leur titre reste dans la liste.`;
+      }
+      return ok;
+    },
+    /**
+     * Reprend les sons d'une playlist reçue avec ses fichiers : chacun est téléchargé et rangé dans
+     * Reçus, comme un son seul. Renvoie un identifiant de morceau par entrée de la liste (\`""\`
+     * quand il n'a pas de fichier ou n'a pas pu être repris), gardé dans la discussion.
+     */
+    async receivePlaylistSounds(code: string, at: number): Promise<string[] | null> {
+      const line = (this.conversations[code] ?? []).find((l) => l.at === at && !l.mine);
+      const piece = line?.piece;
+      if (!line || piece?.type !== "playlist" || !this.base) return null;
+      const ids = line.recu && line.recu.length === piece.morceaux.length ? [...line.recu] : piece.morceaux.map(() => "");
+      const who = this.friends.find((f) => f.code === code)?.name;
+      const key = `in:playlist:${at}`;
+      for (const [i, m] of piece.morceaux.entries()) {
+        const ref = m.colis;
+        if (ids[i] || !ref || typeof ref.id !== "string") continue;
+        const name = `colis-${ref.id}.mpshare`;
+        this.parcels[key] = { done: 0, total: ref.taille };
+        try {
+          await receiveParcel(this.base, ref, (data, append) => api.parcelWrite(name, data, append), (done, total) => {
+            this.parcels[key] = parcelStep(this.parcels[key], done, total);
+          });
+          const result = await api.parcelImport(name);
+          ids[i] = result.track_ids[0] ?? "";
+          if (ids[i]) useShareStore().noteShared([ids[i]], "recu", { who, via: "discussion" });
+        } catch {
+          void api.parcelForget(name).catch(() => {});
+        }
+        line.recu = [...ids];
+        this.saveWords();
+      }
+      delete this.parcels[key];
+      return ids;
     },
     /** Reprend la liste complète d'une playlist reçue (#10) ; renvoie vrai si elle est là. */
     async receivePlaylist(code: string, at: number): Promise<boolean> {

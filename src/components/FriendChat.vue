@@ -133,14 +133,17 @@ function attachTrack(t: Track) {
 }
 /** Playlist décrite pour un message (null si aucun de ses morceaux n'est dans la bibliothèque). */
 function playlistPiece(id: string): Piece | null {
+  return playlistItem(id)?.piece ?? null;
+}
+/** La même, avec les morceaux de la bibliothèque dans le même ordre (leurs sons partent avec). */
+function playlistItem(id: string): { piece: Piece; trackIds: string[] } | null {
   const p = playlists.byId(id);
   if (!p) return null;
-  const morceaux = p.track_ids
-    .map((tid) => library.byId(tid))
-    .filter((t) => !!t)
-    // Plus de limite à 300 (#10) : au-delà, la liste complète part dans un colis chiffré.
-    .map((t) => ({ titre: t!.title, artiste: t!.artist, album: t!.album }));
-  return morceaux.length ? { type: "playlist", nom: p.name, morceaux } : null;
+  const tracks = p.track_ids.map((tid) => library.byId(tid)).filter((t): t is Track => !!t);
+  if (!tracks.length) return null;
+  // Plus de limite à 300 (#10) : au-delà, la liste complète part dans un colis chiffré.
+  const morceaux = tracks.map((t) => ({ titre: t.title, artiste: t.artist, album: t.album }));
+  return { piece: { type: "playlist", nom: p.name, morceaux }, trackIds: tracks.map((t) => t.id) };
 }
 /** Coche ou décoche une playlist : on peut en joindre plusieurs (#9), la fenêtre reste ouverte. */
 function attachPlaylist(id: string) {
@@ -195,9 +198,15 @@ async function send() {
       : tracks.length
         ? await friends.sendTrack(friend.value.code, tracks[0], draft.value)
         : pickedPlaylists.value.length > 1
-          ? (await friends.sendPlaylists(friend.value.code, pickedPlaylists.value.map(playlistPiece).filter((p): p is Piece => !!p), draft.value)) > 0
-          : piece.value?.type === "playlist"
-            ? await friends.sendPlaylist(friend.value.code, draft.value, piece.value)
+          ? (await friends.sendPlaylists(
+              friend.value.code,
+              pickedPlaylists.value.map(playlistItem).filter((p): p is { piece: Piece; trackIds: string[] } => !!p),
+              draft.value,
+            )) > 0
+          : piece.value?.type === "playlist" && pickedPlaylists.value.length === 1 && playlistItem(pickedPlaylists.value[0])
+            ? await friends.sendPlaylistWithSounds(friend.value.code, draft.value, piece.value, playlistItem(pickedPlaylists.value[0])!.trackIds)
+            : piece.value?.type === "playlist"
+              ? await friends.sendPlaylist(friend.value.code, draft.value, piece.value)
           : await friends.sendWord(friend.value.code, draft.value, piece.value);
   sending.value = false;
   if (ok) {
@@ -236,7 +245,7 @@ function incoming(p: Piece) {
 }
 /** « Envoi du son… 42 % · 1,2 Mo sur 3 Mo · ≈ 10 s restantes · 300 Ko/s » (Mo et temps dès qu'ils sont connus). */
 function sendingText(p: ParcelProgress): string {
-  const what = piece.value?.type === "playlist" ? "de la liste complète" : "du son";
+  const what = piece.value?.type === "playlist" && batch.value?.kind !== "son" ? "de la liste complète" : "du son";
   if (!p.total) return `Préparation ${what}…`;
   const left = pace(p.done, p.total, p.rate ?? null);
   return `Envoi ${what}… ${percent(p)} % · ${formatBytes(p.done)} sur ${formatBytes(p.total)}${left ? ` · ${left}` : ""}`;
@@ -253,6 +262,52 @@ async function receive(l: ChatLine) {
 function playlistMatch(p: Piece) {
   if (p.type !== "playlist") return null;
   return matchPlaylist(matcher.value, { name: p.nom, tracks: p.morceaux.map((m) => ({ title: m.titre, artist: m.artiste, album: m.album })) });
+}
+/** Nombre de sons joints à une playlist reçue (0 : liste seule, ou version d'avant). */
+function playlistSounds(p: Piece): number {
+  return p.type === "playlist" ? p.morceaux.filter((m) => m.colis).length : 0;
+}
+/** Sons déjà repris ici pour cette playlist. */
+function receivedSounds(line: ChatLine): number {
+  return (line.recu ?? []).filter(Boolean).length;
+}
+const receivingPlaylist = ref<number | null>(null);
+/** Reprend les sons joints (rangés dans Reçus), puis crée la playlist : les sons reçus et, pour
+ *  ceux sans fichier, les morceaux déjà présents dans la bibliothèque. */
+async function receivePlaylist(line: ChatLine) {
+  const p = line.piece;
+  if (!friend.value || !p || p.type !== "playlist" || receivingPlaylist.value !== null) return;
+  receivingPlaylist.value = line.at;
+  try {
+    const ids = await friends.receivePlaylistSounds(friend.value.code, line.at);
+    if (!ids) return;
+    const m = playlistMatch(p);
+    const local = new Map((m?.found ?? []).map((t) => [`${t.title}|${t.artist}`.toLowerCase(), t.id]));
+    const order = p.morceaux.map((x, i) => ids[i] || local.get(`${x.titre}|${x.artiste}`.toLowerCase()) || "").filter(Boolean);
+    const unique = [...new Set(order)];
+    const got = ids.filter(Boolean).length;
+    const missing = playlistSounds(p) - got;
+    if (!unique.length) {
+      ui.notify("Aucun son n'a pu être repris : réessayez dans un moment.");
+      return;
+    }
+    const id = await playlists.create(p.nom);
+    if (!id) return;
+    await playlists.addTracks(id, unique);
+    ui.notify(
+      `Playlist « ${p.nom} » créée : ${unique.length} morceau${unique.length > 1 ? "x" : ""}, dont ${got} reçu${got > 1 ? "s" : ""} (Musique › Music Player › Reçus)` +
+        (missing > 0 ? `. ${missing} son${missing > 1 ? "s" : ""} n'${missing > 1 ? "ont" : "a"} pas pu être repris : touchez encore pour réessayer.` : "."),
+    );
+  } finally {
+    receivingPlaylist.value = null;
+  }
+}
+/** « Réception… son 3 · 42 % » pendant la reprise des sons d'une playlist. */
+function playlistProgress(line: ChatLine): string | null {
+  if (receivingPlaylist.value !== line.at) return null;
+  const p = friends.parcels[`in:playlist:${line.at}`];
+  const n = receivedSounds(line) + 1;
+  return p && p.total ? `Réception du son ${n} · ${percent(p)} %` : "Réception des sons…";
 }
 async function createPlaylist(p: Piece, line: ChatLine) {
   // Plus de 300 morceaux (#10) : la liste complète est reprise d'abord (colis chiffré).
@@ -342,15 +397,31 @@ const liveTrack = computed(() => (live.value ? matcher.value.find({ title: live.
                   <div class="card-text">
                     <strong>{{ r.line.piece.nom }}</strong>
                     <small>
-                      {{ pieceTrackCount(r.line.piece) }} morceau{{ pieceTrackCount(r.line.piece) > 1 ? "x" : "" }}<template v-if="!r.line.mine"> · {{ playlistMatch(r.line.piece)!.found.length }}{{ playlistIncomplete(r.line.piece) ? "+" : "" }} chez vous</template>
+                      {{ pieceTrackCount(r.line.piece) }} morceau{{ pieceTrackCount(r.line.piece) > 1 ? "x" : "" }}<template v-if="playlistSounds(r.line.piece)"> · {{ playlistSounds(r.line.piece) }} son{{ playlistSounds(r.line.piece) > 1 ? "s" : "" }} joint{{ playlistSounds(r.line.piece) > 1 ? "s" : "" }}</template><template v-if="!r.line.mine && !playlistSounds(r.line.piece)"> · {{ playlistMatch(r.line.piece)!.found.length }}{{ playlistIncomplete(r.line.piece) ? "+" : "" }} chez vous</template><template v-if="!r.line.mine && receivedSounds(r.line)"> · {{ receivedSounds(r.line) }} reçu{{ receivedSounds(r.line) > 1 ? "s" : "" }}</template>
                     </small>
+                    <small v-if="playlistProgress(r.line)" class="muted">{{ playlistProgress(r.line) }}</small>
                   </div>
                   <div class="card-action">
-                    <button v-if="!r.line.mine && playlistMatch(r.line.piece)!.found.length" type="button" class="round" aria-label="Créer cette playlist ici" title="Créer cette playlist ici" @click="createPlaylist(r.line.piece, r.line)">
+                    <button
+                      v-if="!r.line.mine && playlistSounds(r.line.piece)"
+                      type="button"
+                      class="round"
+                      :disabled="receivingPlaylist !== null"
+                      aria-label="Recevoir la playlist et ses sons"
+                      title="Recevoir la playlist et ses sons"
+                      @click="receivePlaylist(r.line)"
+                    >
+                      <span v-if="receivingPlaylist === r.line.at" class="spinner" aria-hidden="true" />
+                      <Icon v-else name="import" :size="16" />
+                    </button>
+                    <button v-else-if="!r.line.mine && playlistMatch(r.line.piece)!.found.length" type="button" class="round" aria-label="Créer cette playlist ici" title="Créer cette playlist ici" @click="createPlaylist(r.line.piece, r.line)">
                       <Icon name="plus" :size="16" />
                     </button>
                   </div>
                 </div>
+                <p v-if="!r.line.mine && r.line.piece?.type === 'playlist' && !playlistSounds(r.line.piece) && !playlistMatch(r.line.piece)!.found.length" class="hint">
+                  Aucun de ces morceaux n'est dans votre bibliothèque, et la liste est arrivée sans les sons.
+                </p>
 
                 <p v-if="r.line.texte" class="text">{{ r.line.texte }}</p>
                 <span class="meta">
