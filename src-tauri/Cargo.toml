@@ -59,7 +59,8 @@ hkdf = "0.12"
 # Visualiseur : spectre du son joué (spectrum.rs).
 rustfft = "6"
 # Icône choisie appliquée aux raccourcis Windows : PNG → .ico multi-tailles.
-image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+# jpeg : recadrage carré des vignettes YouTube (JPEG) avant de les embarquer en pochette.
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg"] }
 opus-decoder = "0.1"
 # Dolby Digital / Dolby Digital Plus (AC-3, E-AC-3) en Rust pur, Android compris (dolby.rs).
 # MIT ou Apache-2.0.

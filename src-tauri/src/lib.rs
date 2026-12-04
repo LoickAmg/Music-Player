@@ -156,6 +156,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::pick_library_folder,
             commands::scan_library,
+            commands::backfill_missing_covers,
             fetch::commands::fetch_availability,
             fetch::commands::fetch_search,
             fetch::commands::fetch_jobs,

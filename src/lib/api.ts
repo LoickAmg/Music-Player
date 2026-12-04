@@ -64,6 +64,8 @@ export const api = {
   fetchClearFinished: () => invoke<number>("fetch_clear_finished"),
   pickLibraryFolder: () => invoke<string | null>("pick_library_folder"),
   scanLibrary: (root: string) => invoke<Track[]>("scan_library", { root }),
+  /** Recherche une pochette pour les morceaux donnés, parmi ceux qui n'en ont pas (#25). Renvoie le nombre trouvé. */
+  backfillMissingCovers: (trackIds: string[]) => invoke<number>("backfill_missing_covers", { trackIds }),
   getLibrary: () => invoke<Track[]>("get_library"),
   openAudioFile: (path: string) => invoke<Track | null>("open_audio_file", { path }),
   getCover: (path: string, trackId: string) => invoke<string | null>("get_cover", { path, trackId }),
@@ -256,6 +258,17 @@ export async function onAlignEvents(handlers: {
       off1();
       off2();
     };
+  } catch {
+    return () => {};
+  }
+}
+
+/** Avancement de la recherche de pochettes manquantes (#25). */
+export async function onCoverBackfillProgress(
+  handler: (p: { done: number; total: number; found: number }) => void,
+): Promise<UnlistenFn> {
+  try {
+    return await listen<{ done: number; total: number; found: number }>("cover-backfill-progress", (e) => handler(e.payload));
   } catch {
     return () => {};
   }

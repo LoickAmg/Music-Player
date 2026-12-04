@@ -703,6 +703,152 @@ pub fn embedded_lyrics(path: &Path) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// Pochette manquante retrouvée après coup (#25, suite : morceaux déjà en bibliothèque avant
+/// ce correctif, ou téléchargés avant lui). Même recherche que la page Télécharger (titre et
+/// artiste), vignette du meilleur résultat embarquée directement dans le fichier déjà présent
+/// (voir `best_cover_match`) : ne retélécharge pas le son, et ne touche à rien si aucun résultat
+/// ne correspond assez.
+pub fn backfill_cover(track: &Track) -> Result<(), String> {
+    let query = if track.artist.is_empty() || track.artist == UNKNOWN_ARTIST {
+        track.title.clone()
+    } else {
+        format!("{} {}", track.artist, track.title)
+    };
+    let results = crate::fetch::ytdlp::search_songs(&query).map_err(|error| error.to_string())?;
+    let thumbnail = best_cover_match(track, &results).ok_or_else(|| {
+        "Aucun résultat ne correspond assez à ce morceau (titre, artiste, durée).".to_string()
+    })?;
+    // maxresdefault (1280×720) n'a pas de bandes noires mais n'existe pas toujours : secours hqdefault.
+    let bytes = fetch_thumbnail(&thumbnail.replace("/hqdefault.", "/maxresdefault."))
+        .or_else(|_| fetch_thumbnail(&thumbnail))?;
+    let bytes = square_crop_jpeg(&bytes).unwrap_or(bytes);
+    embed_cover(Path::new(&track.path), &bytes)
+}
+
+/// Recadre une vignette YouTube en carré : retire d'abord les bandes noires du haut et du bas
+/// (`hqdefault.jpg` = 480×360 dont 45 px de noir de chaque côté), puis découpe le carré centré.
+/// Renvoie `None` (pochette non recadrée, mais toujours embarquée) si l'image n'est pas un JPEG
+/// décodable : un recadrage raté ne doit pas faire échouer toute la recherche de pochette.
+fn square_crop_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
+    use image::{imageops::FilterType, ImageFormat};
+
+    let image = image::load_from_memory_with_format(bytes, ImageFormat::Jpeg).ok()?;
+    let rgb = image.to_rgb8();
+    let (width, height) = rgb.dimensions();
+    let is_black = |y: u32| (0..width).all(|x| rgb.get_pixel(x, y).0.iter().all(|&c| c < 24));
+    let top = (0..height).take_while(|&y| is_black(y)).count() as u32;
+    // Image entièrement noire : rien à recadrer de façon utile.
+    if top == height {
+        return None;
+    }
+    let bottom = (0..height).rev().take_while(|&y| is_black(y)).count() as u32;
+    let useful = height - top - bottom;
+    let side = width.min(useful);
+    let x = (width - side) / 2;
+    let y = top + (useful - side) / 2;
+    let cropped = image.crop_imm(x, y, side, side);
+    // Les vignettes YouTube ne dépassent jamais 480px de côté : pas besoin d'agrandir, seulement
+    // de garder une taille raisonnable pour l'étiquette.
+    let cropped = if side > 400 {
+        cropped.resize(400, 400, FilterType::Lanczos3)
+    } else {
+        cropped
+    };
+
+    let mut out = Vec::new();
+    cropped
+        .write_to(&mut std::io::Cursor::new(&mut out), ImageFormat::Jpeg)
+        .ok()?;
+    Some(out)
+}
+
+/// Vignette du résultat le plus fiable, jamais celle du premier résultat venu : même
+/// correspondance que la page Télécharger (titre, artiste, durée), pour ne pas embarquer la
+/// pochette d'un morceau différent. `None` si aucun résultat n'est accepté.
+fn best_cover_match(
+    track: &Track,
+    results: &[crate::fetch::ytdlp::SearchResult],
+) -> Option<String> {
+    use crate::fetch::matching::{score_match, TrackInfo};
+    let wanted = TrackInfo {
+        title: &track.title,
+        artist: &track.artist,
+        duration_secs: Some(track.duration_secs),
+    };
+    results
+        .iter()
+        .filter_map(|r| {
+            let thumbnail = r.thumbnail.clone()?;
+            let candidate = TrackInfo {
+                title: &r.title,
+                artist: &r.artist,
+                duration_secs: r.duration_secs,
+            };
+            let score = score_match(wanted, candidate);
+            score.accepted.then_some((score.total, thumbnail))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, thumbnail)| thumbnail)
+}
+
+/// Vignette YouTube (`i.ytimg.com`), quelques dizaines de Ko en général : limite large par
+/// prudence plutôt que pour un vrai besoin.
+fn fetch_thumbnail(url: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(20)))
+        .build()
+        .into();
+    let mut response = agent
+        .get(url)
+        .header(
+            "User-Agent",
+            "MusicPlayer (https://github.com/LoickAmg/Music-Player)",
+        )
+        .call()
+        .map_err(|error| error.to_string())?;
+    if response.status().as_u16() != 200 {
+        return Err(format!(
+            "La vignette a répondu {}.",
+            response.status().as_u16()
+        ));
+    }
+    let mut bytes = Vec::new();
+    response
+        .body_mut()
+        .with_config()
+        .limit(2 * 1024 * 1024)
+        .reader()
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
+    Ok(bytes)
+}
+
+/// Écrit la pochette dans l'étiquette principale du fichier (créée si le fichier n'en avait
+/// aucune), en plus de ce qui s'y trouve déjà.
+fn embed_cover(path: &Path, data: &[u8]) -> Result<(), String> {
+    use lofty::config::WriteOptions;
+    use lofty::picture::{MimeType, Picture, PictureType};
+    use lofty::tag::Tag;
+
+    let mut tagged = lofty::read_from_path(path).map_err(|error| error.to_string())?;
+    if tagged.primary_tag().is_none() {
+        let kind = tagged.primary_tag_type();
+        tagged.insert_tag(Tag::new(kind));
+    }
+    let tag = tagged
+        .primary_tag_mut()
+        .ok_or_else(|| "Étiquette introuvable après création.".to_string())?;
+    let picture = Picture::unchecked(data.to_vec())
+        .pic_type(PictureType::CoverFront)
+        .mime_type(MimeType::Jpeg)
+        .build();
+    tag.push_picture(picture);
+    tagged
+        .save_to_path(path, WriteOptions::default())
+        .map_err(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod video_title_tests {
     use super::{tidy_video_title, Track, UNKNOWN_ALBUM, UNKNOWN_ARTIST};
@@ -937,5 +1083,168 @@ mod tests {
         save_cache(&file, "C:/Musique", &tracks).unwrap();
         assert_eq!(load_cache(&file, "C:/Musique").unwrap().len(), 1);
         assert!(load_cache(&file, "D:/Autre").is_none());
+    }
+
+    fn wanted_track(title: &str, artist: &str, duration_secs: f64) -> Track {
+        Track {
+            id: "t".into(),
+            path: "/x.mp3".into(),
+            title: title.into(),
+            artist: artist.into(),
+            album: UNKNOWN_ALBUM.into(),
+            album_artist: artist.into(),
+            track_no: None,
+            disc_no: None,
+            year: None,
+            genre: None,
+            duration_secs,
+            has_cover: false,
+            added_secs: 0,
+            damage: None,
+        }
+    }
+
+    fn result(
+        title: &str,
+        artist: &str,
+        duration_secs: Option<f64>,
+        thumbnail: &str,
+    ) -> crate::fetch::ytdlp::SearchResult {
+        crate::fetch::ytdlp::SearchResult {
+            title: title.into(),
+            artist: artist.into(),
+            duration_secs,
+            url: "https://youtube.com/watch?v=x".into(),
+            thumbnail: Some(thumbnail.into()),
+        }
+    }
+
+    #[test]
+    fn backfill_picks_the_best_matching_result_not_the_first() {
+        let track = wanted_track("Trop beau", "Lomepal", 200.0);
+        let results = vec![
+            // Sans rapport : jamais pris, même en premier.
+            result("Vlog du jour 12", "Chaîne random", Some(600.0), "wrong.jpg"),
+            result(
+                "Trop beau (Clip officiel)",
+                "Lomepal",
+                Some(201.0),
+                "right.jpg",
+            ),
+        ];
+        assert_eq!(
+            best_cover_match(&track, &results),
+            Some("right.jpg".to_string())
+        );
+    }
+
+    #[test]
+    fn backfill_refuses_when_nothing_matches_well_enough() {
+        let track = wanted_track("Trop beau", "Lomepal", 200.0);
+        let results = vec![result(
+            "Vlog du jour 12",
+            "Chaîne random",
+            Some(600.0),
+            "wrong.jpg",
+        )];
+        assert_eq!(best_cover_match(&track, &results), None);
+    }
+
+    /// Minuscule JPEG valide (1x1, généré avec une image RGB), pour tester l'embarquement sans
+    /// dépendre d'une vraie vignette YouTube.
+    fn tiny_jpeg() -> Vec<u8> {
+        let image = image::RgbImage::from_pixel(10, 6, image::Rgb([200, 50, 120]));
+        let mut out = Vec::new();
+        image::DynamicImage::ImageRgb8(image)
+            .write_to(
+                &mut std::io::Cursor::new(&mut out),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        out
+    }
+
+    #[test]
+    fn square_crop_keeps_the_smaller_dimension() {
+        // 10x6 (comme une vignette 480x360 en modèle réduit) : le carré doit faire 6x6.
+        let cropped = square_crop_jpeg(&tiny_jpeg()).expect("un JPEG valide doit être recadrable");
+        let decoded =
+            image::load_from_memory_with_format(&cropped, image::ImageFormat::Jpeg).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (6, 6));
+    }
+
+    #[test]
+    fn square_crop_removes_letterbox_bars_first() {
+        // 40x30 (4:3) : 5 px de noir en haut et en bas, 20 de couleur au milieu → carré de 20.
+        let mut image = image::RgbImage::from_pixel(40, 30, image::Rgb([0, 0, 0]));
+        for y in 5..25 {
+            for x in 0..40 {
+                image.put_pixel(x, y, image::Rgb([200, 50, 120]));
+            }
+        }
+        let mut jpeg = Vec::new();
+        image::DynamicImage::ImageRgb8(image)
+            .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
+            .unwrap();
+        let cropped = square_crop_jpeg(&jpeg).unwrap();
+        let decoded =
+            image::load_from_memory_with_format(&cropped, image::ImageFormat::Jpeg).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (20, 20));
+        let center = decoded.to_rgb8().get_pixel(10, 0).0;
+        assert!(center[0] > 150, "la bande noire ne doit pas rester en haut : {center:?}");
+    }
+
+    #[test]
+    fn square_crop_refuses_non_jpeg_data_without_failing() {
+        // Si la vignette n'est pas un JPEG décodable, on ne recadre pas, mais on ne doit pas
+        // paniquer : `backfill_cover` embarque alors l'image telle quelle (voir `unwrap_or`).
+        assert_eq!(square_crop_jpeg(b"pas une image"), None);
+    }
+
+    #[test]
+    fn embed_cover_is_refused_by_a_file_lofty_cannot_read() {
+        // Fichier que lofty ne sait pas lire (voir `audio_files_with_unreadable_tags_are_still_listed`
+        // plus haut) : l'embarquement de la pochette doit échouer proprement, pas paniquer.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("casse.mp3");
+        fs::write(&path, b"pas un mp3").unwrap();
+        assert!(embed_cover(&path, &tiny_jpeg()).is_err());
+    }
+
+    /// Frame MPEG-1 Layer III minimale (128 kbps, 44100 Hz, stéréo, sans CRC), répétée pour que
+    /// lofty puisse détecter le format et calculer une durée. Pas de son réel : seul l'en-tête
+    /// compte pour ce test (embarquement et relecture de la pochette, pas du son).
+    fn minimal_mp3(frames: usize) -> Vec<u8> {
+        const FRAME_LEN: usize = 417; // floor(144 * 128000 / 44100)
+        let mut header = vec![0xFFu8, 0xFB, 0x90, 0x44];
+        header.resize(FRAME_LEN, 0);
+        header.repeat(frames)
+    }
+
+    #[test]
+    fn embed_cover_round_trips_on_mp3() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.mp3");
+        fs::write(&path, minimal_mp3(20)).unwrap();
+        embed_cover(&path, &tiny_jpeg()).expect("l'embarquement doit réussir sur un MP3 valide");
+        let reread = read_track(&path).expect("le fichier doit rester lisible après écriture");
+        assert!(
+            reread.has_cover,
+            "la pochette doit être retrouvée à la relecture"
+        );
+    }
+
+    #[test]
+    fn embed_cover_round_trips_on_m4a() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/dolby-5.1.m4a");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.m4a");
+        fs::copy(&fixture, &path).expect("copie de la fixture M4A");
+        embed_cover(&path, &tiny_jpeg()).expect("l'embarquement doit réussir sur un M4A valide");
+        let reread = read_track(&path).expect("le fichier doit rester lisible après écriture");
+        assert!(
+            reread.has_cover,
+            "la pochette doit être retrouvée à la relecture"
+        );
     }
 }

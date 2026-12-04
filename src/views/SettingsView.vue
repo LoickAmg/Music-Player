@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getVersion } from "@tauri-apps/api/app";
 import { RELEASES } from "@/lib/whatsNew";
-import { api } from "@/lib/api";
+import { api, onCoverBackfillProgress } from "@/lib/api";
 import { openDefaultApps } from "@/lib/androidMedia";
 import { formatCollection } from "@/lib/format";
 import Equalizer from "@/components/Equalizer.vue";
@@ -41,6 +41,43 @@ onMounted(() => {
 async function toggleAlign(on: boolean) {
   if (on) await lyrics.enableAlign();
   else lyrics.disableAlign();
+}
+
+// Pochettes manquantes (#25) : morceaux importés avant le correctif, ou dont la recherche
+// n'avait rien trouvé à l'époque. `library.tracks` n'écarte les vocaux/enregistrements que si
+// le réglage « séparer les vocaux » est actif (voir `sortKinds`) : on filtre donc aussi
+// explicitement par genre ici, pour ne jamais lancer de recherche YouTube sur un vocal WhatsApp,
+// que ce réglage soit activé ou non.
+const missingCoverIds = computed(() =>
+  library.tracks.filter((t) => !t.has_cover && !t.damage && library.kindOf(t) === "musique").map((t) => t.id),
+);
+const missingCovers = computed(() => missingCoverIds.value.length);
+const backfilling = ref(false);
+const backfillProgress = ref<{ done: number; total: number; found: number } | null>(null);
+let offBackfill: (() => void) | undefined;
+onMounted(async () => {
+  offBackfill = await onCoverBackfillProgress((p) => {
+    backfillProgress.value = p;
+  });
+});
+onBeforeUnmount(() => offBackfill?.());
+async function backfillCovers() {
+  const ids = missingCoverIds.value;
+  if (!window.confirm(`Chercher une pochette sur YouTube pour ${ids.length} morceau${ids.length > 1 ? "x" : ""} ? Rien n'est retéléchargé : seule la vignette du résultat le plus proche (titre, artiste, durée) est ajoutée au fichier déjà présent.`)) {
+    return;
+  }
+  backfilling.value = true;
+  backfillProgress.value = null;
+  try {
+    // La bibliothèque se met à jour toute seule par l'événement « library-updated » (voir
+    // App.vue), avec les morceaux retouchés relus : pas besoin de relancer un scan ici.
+    const found = await api.backfillMissingCovers(ids);
+    ui.notify(found > 0 ? `${found} pochette${found > 1 ? "s" : ""} retrouvée${found > 1 ? "s" : ""}.` : "Aucune pochette trouvée pour ces morceaux.");
+  } catch (e) {
+    ui.notify(`Recherche de pochettes impossible : ${e}`);
+  } finally {
+    backfilling.value = false;
+  }
 }
 
 const importing = ref(false);
@@ -166,6 +203,10 @@ const shortcuts = [
         </button>
         <button type="button" class="pill pill-ghost" @click="ui.go({ name: 'spotify' })">
           <Icon name="import" :size="15" /> Importer de Spotify…
+        </button>
+        <button v-if="missingCovers > 0" type="button" class="pill pill-ghost" :disabled="backfilling" @click="backfillCovers">
+          <Icon name="image" :size="15" />
+          {{ backfilling ? (backfillProgress ? `Recherche… ${backfillProgress.done}/${backfillProgress.total}` : "Recherche…") : `Retrouver ${missingCovers} pochette${missingCovers > 1 ? "s" : ""} manquante${missingCovers > 1 ? "s" : ""}` }}
         </button>
       </div>
       <p v-if="library.error" class="error">{{ library.error }}</p>

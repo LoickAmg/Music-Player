@@ -30,6 +30,9 @@ pub struct AppState {
     pub library_root: Mutex<Option<String>>,
     /// Vrai pendant un scan (au démarrage ou demandé) : évite deux scans simultanés.
     pub scanning: AtomicBool,
+    /// Vrai pendant une recherche de pochettes manquantes (#25) : évite deux passages
+    /// simultanés (et le scan, en même temps, sur les mêmes fichiers).
+    pub backfilling_covers: AtomicBool,
     pub playlists: Mutex<PlaylistStore>,
     pub favorites: Mutex<FavoritesStore>,
     pub eq_gains: EqGains,
@@ -61,6 +64,7 @@ impl AppState {
             library: Mutex::new(Vec::new()),
             library_root: Mutex::new(None),
             scanning: AtomicBool::new(false),
+            backfilling_covers: AtomicBool::new(false),
             playlists: Mutex::new(PlaylistStore::default()),
             favorites: Mutex::new(FavoritesStore::default()),
             eq_gains,
