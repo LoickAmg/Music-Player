@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.17.0",
+    "date": "2026-12-05",
+    "items": [
+      "Pochettes : chaque morceau téléchargé arrive avec la vraie pochette de son album, sur ordinateur comme sur téléphone, quelques instants après le morceau.",
+      "Pochettes : « Retrouver les pochettes manquantes » (Réglages, Bibliothèque) cherche la pochette de vos morceaux qui n'en ont pas, y compris ceux copiés depuis un ordinateur.",
+      "Proches : une playlist envoyée dans la discussion part avec ses sons (jusqu'à 40). Votre proche la reçoit complète d'un geste, même s'il n'avait aucun de ces morceaux.",
+      "Télécharger : une recherche tapée « Artiste - Titre » ne se retrouve plus avec le titre et l'artiste inversés après une coupure de connexion."
+    ]
+  },
+  {
     "version": "0.16.3",
     "date": "2026-12-04",
     "items": [
