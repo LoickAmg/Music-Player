@@ -692,6 +692,19 @@ pub fn cover_file(track_path: &Path, track_id: &str, cache_dir: &Path) -> Option
     Some(out)
 }
 
+/// La pochette intégrée au fichier est-elle carrée ? `Some(false)` : image en 16:9 ou 4:3,
+/// c'est-à-dire la vignette d'une vidéo (yt-dlp), à remplacer par la pochette de l'album.
+/// `None` : pas d'image, ou image illisible.
+pub fn cover_is_square(path: &Path) -> Option<bool> {
+    let options = ParseOptions::new().parsing_mode(ParsingMode::Relaxed);
+    let file = Probe::open(path).ok()?.options(options).read().ok()?;
+    let tag = file.primary_tag().or_else(|| file.first_tag())?;
+    let data = tag.pictures().first()?.data().to_vec();
+    let (w, h) = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?.into_dimensions().ok()?;
+    // Tolérance : quelques pixels d'écart restent une pochette carrée.
+    Some(w.abs_diff(h) * 50 <= w.max(h))
+}
+
 /// Paroles embarquées dans les étiquettes (ID3 USLT, Vorbis LYRICS, MP4 ©lyr…).
 pub fn embedded_lyrics(path: &Path) -> Option<String> {
     let options = ParseOptions::new().parsing_mode(ParsingMode::Relaxed);
@@ -709,6 +722,17 @@ pub fn embedded_lyrics(path: &Path) -> Option<String> {
 /// (voir `best_cover_match`) : ne retélécharge pas le son, et ne touche à rien si aucun résultat
 /// ne correspond assez.
 pub fn backfill_cover(track: &Track) -> Result<(), String> {
+    // D'abord la pochette officielle de l'album (catalogue iTunes, carrée) ; la vignette YouTube
+    // ne vient qu'en secours.
+    if let Some(art) = crate::artwork::album_art(&track.title, &track.artist, Some(track.duration_secs)) {
+        return embed_cover(Path::new(&track.path), &art);
+    }
+    video_cover(track)
+}
+
+/// Secours : vignette de la vidéo YouTube qui correspond le mieux (titre, artiste, durée),
+/// recadrée en carré, intégrée au fichier.
+pub(crate) fn video_cover(track: &Track) -> Result<(), String> {
     let query = if track.artist.is_empty() || track.artist == UNKNOWN_ARTIST {
         track.title.clone()
     } else {
@@ -826,7 +850,7 @@ fn fetch_thumbnail(url: &str) -> Result<Vec<u8>, String> {
 
 /// Écrit la pochette dans l'étiquette principale du fichier (créée si le fichier n'en avait
 /// aucune), en plus de ce qui s'y trouve déjà.
-fn embed_cover(path: &Path, data: &[u8]) -> Result<(), String> {
+pub(crate) fn embed_cover(path: &Path, data: &[u8]) -> Result<(), String> {
     use lofty::config::WriteOptions;
     use lofty::picture::{MimeType, Picture, PictureType};
     use lofty::tag::Tag;
@@ -839,9 +863,15 @@ fn embed_cover(path: &Path, data: &[u8]) -> Result<(), String> {
     let tag = tagged
         .primary_tag_mut()
         .ok_or_else(|| "Étiquette introuvable après création.".to_string())?;
+    // Une seule pochette : celle qu'on écrit remplace les précédentes (vignette de la vidéo
+    // intégrée par yt-dlp, par exemple), sinon la première trouvée resterait affichée.
+    while !tag.pictures().is_empty() {
+        tag.remove_picture(0);
+    }
+    let mime = if data.starts_with(&[0x89, b'P', b'N', b'G']) { MimeType::Png } else { MimeType::Jpeg };
     let picture = Picture::unchecked(data.to_vec())
         .pic_type(PictureType::CoverFront)
-        .mime_type(MimeType::Jpeg)
+        .mime_type(mime)
         .build();
     tag.push_picture(picture);
     tagged
@@ -1232,6 +1262,38 @@ mod tests {
             reread.has_cover,
             "la pochette doit être retrouvée à la relecture"
         );
+    }
+
+    #[test]
+    fn a_video_thumbnail_is_told_apart_from_an_album_cover() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("morceau.mp3");
+        fs::write(&path, minimal_mp3(20)).unwrap();
+        assert_eq!(cover_is_square(&path), None, "pas encore d'image");
+        embed_cover(&path, &tiny_jpeg()).unwrap();
+        assert_eq!(cover_is_square(&path), Some(false), "10 × 6 : vignette de vidéo");
+        let square = image::RgbImage::from_pixel(8, 8, image::Rgb([10, 20, 30]));
+        let mut bytes = Vec::new();
+        image::DynamicImage::ImageRgb8(square).write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Jpeg).unwrap();
+        embed_cover(&path, &bytes).unwrap();
+        assert_eq!(cover_is_square(&path), Some(true), "8 × 8 : pochette d'album");
+    }
+
+    #[test]
+    fn embed_cover_replaces_the_picture_already_there() {
+        // Vignette de vidéo intégrée par yt-dlp, puis pochette officielle : une seule image reste,
+        // la nouvelle (sinon la première trouvée resterait affichée).
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("video.mp3");
+        fs::write(&path, minimal_mp3(20)).unwrap();
+        embed_cover(&path, &tiny_jpeg()).unwrap();
+        let mut official = tiny_jpeg();
+        official.extend_from_slice(b"pochette officielle");
+        embed_cover(&path, &official).unwrap();
+        let tagged = lofty::read_from_path(&path).unwrap();
+        let pictures = tagged.primary_tag().unwrap().pictures();
+        assert_eq!(pictures.len(), 1);
+        assert_eq!(pictures[0].data(), official.as_slice());
     }
 
     #[test]

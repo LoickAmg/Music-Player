@@ -105,6 +105,32 @@ fn import_downloaded_file(downloaded: &Path, wanted: &Wanted, library_root: &Pat
     })
 }
 
+/// Pochette du morceau importé, intégrée au fichier par l'appli, juste après l'import (en
+/// arrière-plan : sur une connexion lente, la recherche prenait une minute et retenait le
+/// téléchargement à 96 %). La pochette officielle de l'album d'abord (catalogues iTunes puis
+/// Deezer) quand le morceau n'en a pas, ou n'a que la vignette de la vidéo (image non carrée,
+/// intégrée par yt-dlp sur ordinateur) ; sinon, sans aucune image, la vignette YouTube recadrée.
+/// Renvoie le morceau relu s'il a changé. Sans réseau : `None`, le morceau reste tel quel.
+pub fn with_cover(track: &Track) -> Option<Track> {
+    let path = Path::new(&track.path).to_path_buf();
+    let video_frame = track.has_cover && library::cover_is_square(&path) == Some(false);
+    if track.has_cover && !video_frame {
+        return None;
+    }
+    // Titre tel que l'appli l'affiche (« … (Official Video) » retiré pour un lien collé).
+    let mut shown = track.clone();
+    library::tidy_video_title(&mut shown);
+    let done = match crate::artwork::album_art(&shown.title, &shown.artist, Some(track.duration_secs)) {
+        Some(art) => library::embed_cover(&path, &art).is_ok(),
+        None => !track.has_cover && library::video_cover(&shown).is_ok(),
+    };
+    if done {
+        library::read_track(&path)
+    } else {
+        None
+    }
+}
+
 /// Déplace le fichier ; entre deux espaces de stockage (données privées → Musique, sur
 /// téléphone), `rename` est refusé : copie puis suppression de l'original.
 fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -277,6 +303,8 @@ mod tests {
         let keep = seen.clone();
         let sink: crate::fetch::common::ProgressSink = std::sync::Arc::new(move |p| keep.lock().expect("verrou").push(p));
         let track = crate::fetch::common::with_progress(sink, || download_and_import(source, &wanted, root.path(), &AtomicBool::new(false))).expect("morceau importé");
+        // Pochette : faite juste après l'import par l'appli (en arrière-plan), ici à la suite.
+        let track = super::with_cover(&track).unwrap_or(track);
         let seen = seen.lock().expect("verrou").clone();
         println!("{} : {} avancements, dernier {:?}", source.name(), seen.len(), seen.last());
         if source.name() == "yt-dlp" {
@@ -287,6 +315,12 @@ mod tests {
         assert_eq!(track.title, "Never Gonna Give You Up", "titre propre, pas celui de la vidéo");
         assert_eq!(track.artist, "Rick Astley");
         assert_eq!(Path::new(&track.path).parent(), Some(root.path()), "rangé à la racine de la bibliothèque");
+        // Pochette : intégrée au fichier, carrée (pochette officielle, ou vignette recadrée).
+        assert!(track.has_cover, "pochette intégrée");
+        let cover = crate::library::cover_file(Path::new(&track.path), &track.id, root.path()).expect("pochette lisible");
+        let (w, h) = image::image_dimensions(&cover).expect("image décodable");
+        println!("{} : pochette {w} × {h}", source.name());
+        assert_eq!(w, h, "pochette carrée");
         let staging = root.path().join(STAGING_DIR);
         assert_eq!(fs::read_dir(&staging).map(|d| d.count()).unwrap_or(0), 0, "dossier de tâche effacé");
     }

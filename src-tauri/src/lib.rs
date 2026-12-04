@@ -1,5 +1,6 @@
 pub mod align;
 pub mod appearance;
+pub mod artwork;
 pub mod audio;
 pub mod commands;
 pub mod dolby;

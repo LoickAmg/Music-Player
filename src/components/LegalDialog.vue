@@ -58,6 +58,8 @@ const active = ref<SectionId>("mentions");
           <p>Aucun cookie de suivi, aucun outil d’analyse, aucune publicité. Votre musique reste sur votre appareil, sauf quand vous choisissez de la partager. Sans Proches ni appareils liés, rien de personnel n’est envoyé.</p>
           <h3>Recherche de paroles</h3>
           <p>Envoie au service LRCLIB (lrclib.net) le titre, l’artiste, l’album et la durée du morceau écouté, et, si LRCLIB ne trouve rien, le titre et l’artiste au service de secours lyrics.ovh. Vous pouvez la couper dans Réglages → Paroles.</p>
+          <h3>Recherche de pochettes</h3>
+          <p>Après un téléchargement, ou quand vous demandez de retrouver les pochettes manquantes, le titre, l’artiste et la durée du morceau sont envoyés au catalogue public d’iTunes (Apple), puis, s’il ne trouve rien, à celui de Deezer, pour récupérer la pochette de l’album. En secours, la recherche passe par YouTube, comme un téléchargement. L’image est enregistrée dans le fichier du morceau, sur votre appareil.</p>
           <h3>Partage</h3>
           <p>À proximité : envoi direct sur votre réseau Wi-Fi, non chiffré, après accord de la personne qui reçoit ; votre nom de profil y est visible des autres appareils (vous pouvez le masquer dans Réglages → Partage). À distance, avec un code : le contenu passe par le relais, chiffré de bout en bout, sans y être conservé.</p>
           <h3>Proches</h3>
@@ -69,7 +71,7 @@ const active = ref<SectionId>("mentions");
           <h3>Base légale et conservation</h3>
           <p>Votre consentement pour les options ci-dessus, que vous pouvez retirer à tout moment. Un profil inactif pendant un an est effacé. Les pochettes et paroles trouvées restent dans le dossier de l’application, sur votre appareil.</p>
           <h3>Vos droits</h3>
-          <p>Réglages → Appareils liés → « Effacer mes données du relais » supprime aussitôt votre profil et tout ce qui s’y rattache. Pour un avis, ou pour exercer vos droits d’accès, de rectification ou d’effacement, écrivez à l’adresse ci-dessous. Vous pouvez aussi saisir la CNIL (cnil.fr). Cloudflare, Google (notifications) et les services de paroles peuvent traiter ces données hors de l’Union européenne.</p>
+          <p>Réglages → Appareils liés → « Effacer mes données du relais » supprime aussitôt votre profil et tout ce qui s’y rattache. Pour un avis, ou pour exercer vos droits d’accès, de rectification ou d’effacement, écrivez à l’adresse ci-dessous. Vous pouvez aussi saisir la CNIL (cnil.fr). Cloudflare, Google (notifications), Apple et Deezer (pochettes) et les services de paroles peuvent traiter ces données hors de l’Union européenne.</p>
           <h3>Responsable de traitement</h3>
           <p>Mahouna — {{ contactEmail }}.</p>
         </div>

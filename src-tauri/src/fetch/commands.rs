@@ -257,10 +257,22 @@ fn run_job(app: &tauri::AppHandle, wanted: &Wanted, cancel: &AtomicBool) -> Resu
     };
     // Recherche tapée à l'envers (« Blinding Lights - The Weeknd ») : un essai de plus, titre et
     // artiste inversés, par yt-dlp. L'erreur du premier essai reste celle montrée.
-    let retry = matches!(first, Err(JobError::NotFound | JobError::Failed(_))) && !cancel.load(Ordering::Relaxed);
+    let retry = first.as_ref().err().is_some_and(nothing_matched) && !cancel.load(Ordering::Relaxed);
     match swapped_search(wanted) {
         Some(swapped) if retry => yt_dlp(&swapped).or(first),
         _ => first,
+    }
+}
+
+/// Le premier essai n'a trouvé aucun résultat qui corresponde (et pas : coupure, délai dépassé,
+/// fichier refusé…). Seul ce cas justifie l'essai inversé : après une simple coupure de
+/// téléchargement, il était accepté avec titre et artiste inversés, les titres de vidéos
+/// « Artiste - Titre » donnant le même score dans les deux sens (retour du 05/12 sur téléphone).
+fn nothing_matched(error: &JobError) -> bool {
+    match error {
+        JobError::NotFound => true,
+        JobError::Failed(message) => message.starts_with("Aucun des ") || message.starts_with("La recherche n'a renvoyé aucune"),
+        _ => false,
     }
 }
 
@@ -286,7 +298,7 @@ fn add_imported_track(app: &tauri::AppHandle, wanted: &Wanted, track: Track) -> 
     if let Some(playlist_id) = &wanted.playlist_id {
         let mut playlists = state.playlists.locked();
         playlists
-            .add_tracks(playlist_id, vec![track_id])
+            .add_tracks(playlist_id, vec![track_id.clone()])
             .map_err(|_| "Playlist introuvable ; morceau conservé dans la bibliothèque.".to_owned())?;
         playlists.save(&state.playlists_path()).map_err(|error| format!("Morceau importé, mais playlist non enregistrée : {error}"))?;
     }
@@ -296,6 +308,27 @@ fn add_imported_track(app: &tauri::AppHandle, wanted: &Wanted, track: Track) -> 
         let _ = crate::library::save_cache(&state.library_cache_path(), &root, &library);
     }
     let _ = app.emit("library-updated", &*state.library.locked());
+    // Pochette en arrière-plan : le morceau est déjà là, sa pochette arrive quelques instants
+    // plus tard (bibliothèque mise à jour et prévenue).
+    if let Some(added) = state.library.locked().iter().find(|t| t.id == track_id).cloned() {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let Some(fresh) = super::import::with_cover(&added) else { return };
+            let state = app.state::<AppState>();
+            {
+                let mut library = state.library.locked();
+                if let Some(existing) = library.iter_mut().find(|t| t.id == fresh.id) {
+                    *existing = fresh;
+                }
+            }
+            let root = state.library_root.locked().clone();
+            if let Some(root) = root {
+                let library = state.library.locked();
+                let _ = crate::library::save_cache(&state.library_cache_path(), &root, &library);
+            }
+            let _ = app.emit("library-updated", &*state.library.locked());
+        });
+    }
     Ok(())
 }
 
@@ -402,6 +435,11 @@ mod tests {
     fn only_a_free_search_is_tried_the_other_way_round() {
         let typed = Wanted { title: "The Weeknd".into(), artist: "Blinding Lights".into(), album: String::new(), duration_secs: None, playlist_id: Some("p".into()), url: None };
         let swapped = super::swapped_search(&typed).expect("recherche libre inversée");
+        // L'essai inversé ne suit qu'une recherche sans résultat, jamais une coupure.
+        assert!(super::nothing_matched(&JobError::NotFound));
+        assert!(super::nothing_matched(&JobError::Failed("Aucun des 5 résultats ne correspond assez : x.".into())));
+        assert!(!super::nothing_matched(&JobError::Failed("Téléchargement interrompu (réseau).".into())));
+        assert!(!super::nothing_matched(&JobError::Timeout));
         assert_eq!((swapped.title.as_str(), swapped.artist.as_str()), ("Blinding Lights", "The Weeknd"));
         assert_eq!(swapped.playlist_id.as_deref(), Some("p"), "même playlist de destination");
         // Venu de Spotify (durée connue), sans artiste, ou lien direct : pas d'essai inversé.
