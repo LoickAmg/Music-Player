@@ -117,11 +117,16 @@ pub fn run_scan(app: &AppHandle, root: &str) -> Result<Vec<Track>, String> {
     };
     // Morceaux reçus par partage : hors du dossier de musique, mais dans la bibliothèque.
     let extras = [crate::sharing::received_dir(&state), crate::sharing::imports_dir(&state.data_dir)];
-    let tracks = library::scan_library_with_extras(Path::new(root), &extras, &previous, |done, total| {
+    let covers = state.covers_dir();
+    let mut tracks = library::scan_library_with_extras(Path::new(root), &extras, &previous, |done, total| {
         let _ = app.emit("scan-progress", ScanProgress { done, total });
     });
     *state.library.locked() = tracks.clone();
     *state.library_root.locked() = Some(root.to_string());
+    // Pochettes gardées par l'appli (fichier qu'elle ne pouvait pas modifier) : toujours là.
+    for track in tracks.iter_mut().filter(|t| !t.has_cover) {
+        track.has_cover = library::has_kept_cover(&covers, &track.id);
+    }
     let _ = library::save_cache(&state.library_cache_path(), root, &tracks);
     drop(done_guard);
     let _ = app.emit("library-updated", &tracks);
@@ -138,6 +143,15 @@ struct CoverBackfillProgress {
     done: u64,
     total: u64,
     found: u64,
+}
+
+/// Texte d'une panique rattrapée.
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<&str>()
+        .map(|s| s.to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "sans détail".to_string())
 }
 
 /// Recherche une pochette pour les morceaux qui n'en ont pas, parmi ceux que l'interface
@@ -171,7 +185,9 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         .cloned()
         .collect();
     let total = missing.len() as u64;
+    let covers = state.covers_dir();
     let mut found = 0u64;
+    let mut last_error: Option<String> = None;
     for (i, track) in missing.iter().enumerate() {
         let _ = app.emit(
             "cover-backfill-progress",
@@ -181,8 +197,13 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
                 found,
             },
         );
-        if library::backfill_cover(track).is_ok() {
-            found += 1;
+        // Une panique (image ou étiquette inattendue) ne doit ni laisser l'écran sur « Recherche… »
+        // sans réponse, ni arrêter les morceaux suivants : elle devient une erreur lisible.
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| library::backfill_cover(track, &covers)))
+            .unwrap_or_else(|payload| Err(format!("erreur interne ({})", panic_message(payload.as_ref()))));
+        match outcome {
+            Ok(()) => found += 1,
+            Err(error) => last_error = Some(error),
         }
     }
     let _ = app.emit(
@@ -201,6 +222,11 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         let refreshed: Vec<Track> = paths_to_reread
             .iter()
             .filter_map(|path| library::read_track(Path::new(path)))
+            .map(|mut fresh| {
+                // Pochette gardée par l'appli quand le fichier ne pouvait pas être modifié.
+                fresh.has_cover = fresh.has_cover || library::has_kept_cover(&covers, &fresh.id);
+                fresh
+            })
             .collect();
         let tracks = {
             let mut library = state.library.locked();
@@ -216,7 +242,12 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         }
         let _ = app.emit("library-updated", &tracks);
     }
-    Ok(found)
+    // Rien de trouvé : la raison (délai dépassé, écriture refusée, aucun résultat proche…) plutôt
+    // qu'un simple « aucune pochette », pour savoir quoi faire.
+    match last_error {
+        Some(error) if found == 0 => Err(error),
+        _ => Ok(found),
+    }
 }
 
 /// Ouvre un fichier audio donné par le système (« Ouvrir avec Music Player ») : lu tout de

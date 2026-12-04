@@ -313,7 +313,8 @@ fn add_imported_track(app: &tauri::AppHandle, wanted: &Wanted, track: Track) -> 
     if let Some(added) = state.library.locked().iter().find(|t| t.id == track_id).cloned() {
         let app = app.clone();
         std::thread::spawn(move || {
-            let Some(fresh) = super::import::with_cover(&added) else { return };
+            let covers = app.state::<AppState>().covers_dir();
+            let Some(fresh) = super::import::with_cover(&added, &covers) else { return };
             let state = app.state::<AppState>();
             {
                 let mut library = state.library.locked();

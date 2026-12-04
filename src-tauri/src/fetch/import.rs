@@ -111,7 +111,7 @@ fn import_downloaded_file(downloaded: &Path, wanted: &Wanted, library_root: &Pat
 /// Deezer) quand le morceau n'en a pas, ou n'a que la vignette de la vidéo (image non carrée,
 /// intégrée par yt-dlp sur ordinateur) ; sinon, sans aucune image, la vignette YouTube recadrée.
 /// Renvoie le morceau relu s'il a changé. Sans réseau : `None`, le morceau reste tel quel.
-pub fn with_cover(track: &Track) -> Option<Track> {
+pub fn with_cover(track: &Track, cache_dir: &Path) -> Option<Track> {
     let path = Path::new(&track.path).to_path_buf();
     let video_frame = track.has_cover && library::cover_is_square(&path) == Some(false);
     if track.has_cover && !video_frame {
@@ -121,14 +121,15 @@ pub fn with_cover(track: &Track) -> Option<Track> {
     let mut shown = track.clone();
     library::tidy_video_title(&mut shown);
     let done = match crate::artwork::album_art(&shown.title, &shown.artist, Some(track.duration_secs)) {
-        Some(art) => library::embed_cover(&path, &art).is_ok(),
-        None => !track.has_cover && library::video_cover(&shown).is_ok(),
+        Some(art) => library::store_cover(track, &art, cache_dir).is_ok(),
+        None => !track.has_cover && library::video_cover(&shown, cache_dir).is_ok(),
     };
-    if done {
-        library::read_track(&path)
-    } else {
-        None
+    if !done {
+        return None;
     }
+    let mut fresh = library::read_track(&path)?;
+    fresh.has_cover = fresh.has_cover || library::has_kept_cover(cache_dir, &fresh.id);
+    Some(fresh)
 }
 
 /// Déplace le fichier ; entre deux espaces de stockage (données privées → Musique, sur
@@ -304,7 +305,7 @@ mod tests {
         let sink: crate::fetch::common::ProgressSink = std::sync::Arc::new(move |p| keep.lock().expect("verrou").push(p));
         let track = crate::fetch::common::with_progress(sink, || download_and_import(source, &wanted, root.path(), &AtomicBool::new(false))).expect("morceau importé");
         // Pochette : faite juste après l'import par l'appli (en arrière-plan), ici à la suite.
-        let track = super::with_cover(&track).unwrap_or(track);
+        let track = super::with_cover(&track, root.path()).unwrap_or(track);
         let seen = seen.lock().expect("verrou").clone();
         println!("{} : {} avancements, dernier {:?}", source.name(), seen.len(), seen.last());
         if source.name() == "yt-dlp" {

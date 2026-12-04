@@ -63,7 +63,7 @@ onMounted(async () => {
 onBeforeUnmount(() => offBackfill?.());
 async function backfillCovers() {
   const ids = missingCoverIds.value;
-  if (!window.confirm(`Chercher une pochette sur YouTube pour ${ids.length} morceau${ids.length > 1 ? "x" : ""} ? Rien n'est retéléchargé : seule la vignette du résultat le plus proche (titre, artiste, durée) est ajoutée au fichier déjà présent.`)) {
+  if (!window.confirm(`Chercher la pochette de ${ids.length} morceau${ids.length > 1 ? "x" : ""} ? La pochette officielle de l'album est cherchée en ligne (iTunes, puis Deezer), sinon la vignette YouTube la plus proche (titre, artiste, durée). Rien n'est retéléchargé : seule l'image est ajoutée au fichier.`)) {
     return;
   }
   backfilling.value = true;

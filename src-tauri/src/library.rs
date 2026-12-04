@@ -721,18 +721,40 @@ pub fn embedded_lyrics(path: &Path) -> Option<String> {
 /// artiste), vignette du meilleur résultat embarquée directement dans le fichier déjà présent
 /// (voir `best_cover_match`) : ne retélécharge pas le son, et ne touche à rien si aucun résultat
 /// ne correspond assez.
-pub fn backfill_cover(track: &Track) -> Result<(), String> {
+pub fn backfill_cover(track: &Track, cache_dir: &Path) -> Result<(), String> {
     // D'abord la pochette officielle de l'album (catalogue iTunes, carrée) ; la vignette YouTube
     // ne vient qu'en secours.
     if let Some(art) = crate::artwork::album_art(&track.title, &track.artist, Some(track.duration_secs)) {
-        return embed_cover(Path::new(&track.path), &art);
+        return store_cover(track, &art, cache_dir);
     }
-    video_cover(track)
+    video_cover(track, cache_dir)
+}
+
+/// Pose la pochette : dans le fichier si possible, sinon dans le dossier des pochettes de
+/// l'appli (\`cache_dir/<id>.jpg\`, lu en premier par \`cover_file\`). Sur Android, l'appli ne peut
+/// modifier que les fichiers qu'elle a créés : un morceau copié depuis un ordinateur ou venu
+/// d'une autre appli refusait l'écriture (« failed to write to file », retour du 05/12).
+pub fn store_cover(track: &Track, data: &[u8], cache_dir: &Path) -> Result<(), String> {
+    if embed_cover(Path::new(&track.path), data).is_ok() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(cache_dir).map_err(|error| error.to_string())?;
+    for ext in ["jpg", "png", "webp"] {
+        let _ = std::fs::remove_file(cache_dir.join(format!("{}.{ext}", track.id)));
+    }
+    let ext = if data.starts_with(&[0x89, b'P', b'N', b'G']) { "png" } else { "jpg" };
+    std::fs::write(cache_dir.join(format!("{}.{ext}", track.id)), data).map_err(|error| error.to_string())
+}
+
+/// Pochette gardée par l'appli pour ce morceau (dossier des pochettes), même si le fichier n'en
+/// a pas : un nouveau scan ne doit pas la faire disparaître.
+pub fn has_kept_cover(cache_dir: &Path, track_id: &str) -> bool {
+    ["jpg", "png", "webp"].iter().any(|ext| cache_dir.join(format!("{track_id}.{ext}")).is_file())
 }
 
 /// Secours : vignette de la vidéo YouTube qui correspond le mieux (titre, artiste, durée),
 /// recadrée en carré, intégrée au fichier.
-pub(crate) fn video_cover(track: &Track) -> Result<(), String> {
+pub(crate) fn video_cover(track: &Track, cache_dir: &Path) -> Result<(), String> {
     let query = if track.artist.is_empty() || track.artist == UNKNOWN_ARTIST {
         track.title.clone()
     } else {
@@ -746,7 +768,7 @@ pub(crate) fn video_cover(track: &Track) -> Result<(), String> {
     let bytes = fetch_thumbnail(&thumbnail.replace("/hqdefault.", "/maxresdefault."))
         .or_else(|_| fetch_thumbnail(&thumbnail))?;
     let bytes = square_crop_jpeg(&bytes).unwrap_or(bytes);
-    embed_cover(Path::new(&track.path), &bytes)
+    store_cover(track, &bytes, cache_dir)
 }
 
 /// Recadre une vignette YouTube en carré : retire d'abord les bandes noires du haut et du bas
@@ -819,8 +841,10 @@ fn best_cover_match(
 /// prudence plutôt que pour un vrai besoin.
 fn fetch_thumbnail(url: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
+    // 40 s, comme les catalogues de pochettes : sur une connexion lente (mesuré au Bénin et sur
+    // l'émulateur), la grande vignette ne passait pas en 20 s et la pochette n'était pas posée.
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(20)))
+        .timeout_global(Some(std::time::Duration::from_secs(40)))
         .build()
         .into();
     let mut response = agent
@@ -1262,6 +1286,29 @@ mod tests {
             reread.has_cover,
             "la pochette doit être retrouvée à la relecture"
         );
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_written_keeps_its_cover_in_the_app_folder() {
+        // Android : l'appli ne peut pas modifier un morceau qu'elle n'a pas créé. La pochette
+        // va dans le dossier des pochettes, et compte pour le morceau (y compris après un scan).
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("copie.mp3");
+        fs::write(&path, minimal_mp3(20)).unwrap();
+        let mut perms = fs::metadata(&path).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&path, perms).unwrap();
+        let track = read_track(&path).unwrap();
+        let covers = dir.path().join("covers");
+        assert!(!has_kept_cover(&covers, &track.id));
+        store_cover(&track, &tiny_jpeg(), &covers).unwrap();
+        assert!(has_kept_cover(&covers, &track.id));
+        assert!(!read_track(&path).unwrap().has_cover, "le fichier n'a pas été touché");
+        assert_eq!(cover_file(&path, &track.id, &covers), Some(covers.join(format!("{}.jpg", track.id))));
+        let mut perms = fs::metadata(&path).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        perms.set_readonly(false);
+        fs::set_permissions(&path, perms).unwrap();
     }
 
     #[test]
