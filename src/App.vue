@@ -18,6 +18,7 @@ import { useLibraryStore } from "@/stores/library";
 import { useLyricsStore } from "@/stores/lyrics";
 import { usePlayerStore } from "@/stores/player";
 import { usePlaylistsStore } from "@/stores/playlists";
+import { useCoversStore } from "@/stores/covers";
 import { useShareStore } from "@/stores/share";
 import { useUiStore } from "@/stores/ui";
 import { useUpdaterStore } from "@/stores/updater";
@@ -380,6 +381,8 @@ onMounted(async () => {
     }),
   );
   void share.init(deviceName.value);
+  // Recherche de pochettes suivie partout dans l'appli (pas seulement dans les Réglages).
+  void useCoversStore().listen();
   // Proches : statut des amis et de ce que j'écoute (si activé).
   friends.start();
   // Appareils liés : synchronisation quelques secondes après l'ouverture, puis régulièrement.

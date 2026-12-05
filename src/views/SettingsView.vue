@@ -2,12 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getVersion } from "@tauri-apps/api/app";
 import { RELEASES } from "@/lib/whatsNew";
-import { api, onCoverBackfillProgress } from "@/lib/api";
+import { api } from "@/lib/api";
 import { openDefaultApps } from "@/lib/androidMedia";
 import { formatCollection } from "@/lib/format";
 import Equalizer from "@/components/Equalizer.vue";
 import Immersive from "@/components/Immersive.vue";
 import OutputDevices from "@/components/OutputDevices.vue";
+import { useCoversStore } from "@/stores/covers";
 import { useLibraryStore } from "@/stores/library";
 import { useLyricsStore } from "@/stores/lyrics";
 import { usePlaylistsStore } from "@/stores/playlists";
@@ -52,32 +53,17 @@ const missingCoverIds = computed(() =>
   library.tracks.filter((t) => !t.has_cover && !t.damage && library.kindOf(t) === "musique").map((t) => t.id),
 );
 const missingCovers = computed(() => missingCoverIds.value.length);
-const backfilling = ref(false);
-const backfillProgress = ref<{ done: number; total: number; found: number } | null>(null);
-let offBackfill: (() => void) | undefined;
-onMounted(async () => {
-  offBackfill = await onCoverBackfillProgress((p) => {
-    backfillProgress.value = p;
-  });
-});
-onBeforeUnmount(() => offBackfill?.());
-async function backfillCovers() {
+// Suivie par le store (et non par cette page) : l'avancement reste visible après être sorti
+// des Réglages et revenu, et la recherche continue appli en arrière-plan (retour du 05/12).
+const covers = useCoversStore();
+const backfilling = computed(() => covers.running);
+const backfillProgress = computed(() => covers.progress);
+function backfillCovers() {
   const ids = missingCoverIds.value;
-  if (!window.confirm(`Chercher la pochette de ${ids.length} morceau${ids.length > 1 ? "x" : ""} ? La pochette officielle de l'album est cherchée en ligne (iTunes, puis Deezer), sinon la vignette YouTube la plus proche (titre, artiste, durée). Rien n'est retéléchargé : seule l'image est ajoutée au fichier.`)) {
+  if (!window.confirm(`Chercher la pochette de ${ids.length} morceau${ids.length > 1 ? "x" : ""} ? D'abord celle d'un autre morceau du même album, sinon la pochette officielle en ligne (iTunes, puis Deezer : le morceau, puis son album), sinon la vignette YouTube la plus proche (titre, artiste, durée). Rien n'est retéléchargé : seule l'image est ajoutée. La recherche continue si vous quittez l'appli.`)) {
     return;
   }
-  backfilling.value = true;
-  backfillProgress.value = null;
-  try {
-    // La bibliothèque se met à jour toute seule par l'événement « library-updated » (voir
-    // App.vue), avec les morceaux retouchés relus : pas besoin de relancer un scan ici.
-    const found = await api.backfillMissingCovers(ids);
-    ui.notify(found > 0 ? `${found} pochette${found > 1 ? "s" : ""} retrouvée${found > 1 ? "s" : ""}.` : "Aucune pochette trouvée pour ces morceaux.");
-  } catch (e) {
-    ui.notify(`Recherche de pochettes impossible : ${e}`);
-  } finally {
-    backfilling.value = false;
-  }
+  void covers.start(ids);
 }
 
 const importing = ref(false);
@@ -206,7 +192,7 @@ const shortcuts = [
         </button>
         <button v-if="missingCovers > 0" type="button" class="pill pill-ghost" :disabled="backfilling" @click="backfillCovers">
           <Icon name="image" :size="15" />
-          {{ backfilling ? (backfillProgress ? `Recherche… ${backfillProgress.done}/${backfillProgress.total}` : "Recherche…") : `Retrouver ${missingCovers} pochette${missingCovers > 1 ? "s" : ""} manquante${missingCovers > 1 ? "s" : ""}` }}
+          {{ backfilling ? (backfillProgress?.total ? `Recherche… ${backfillProgress.done}/${backfillProgress.total} · ${backfillProgress.found} trouvée${backfillProgress.found > 1 ? "s" : ""}` : "Recherche…") : `Retrouver ${missingCovers} pochette${missingCovers > 1 ? "s" : ""} manquante${missingCovers > 1 ? "s" : ""}` }}
         </button>
       </div>
       <p v-if="library.error" class="error">{{ library.error }}</p>

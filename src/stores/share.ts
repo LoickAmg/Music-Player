@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { api } from "@/lib/api";
 import { alert } from "@/lib/alerts";
-import { transferNotice, transferNoticeDone } from "@/lib/androidMedia";
+import { backgroundTask } from "@/lib/androidMedia";
 import { updateRate } from "@/lib/pace";
 import { taskbarProgress } from "@/lib/taskbar";
 import { useDevicesStore } from "./devices";
@@ -241,7 +241,7 @@ export const useShareStore = defineStore("share", {
     syncBackground() {
       const running = this.transfers.filter(isRunning);
       if (!running.length) {
-        transferNoticeDone();
+        backgroundTask("partage", null);
         taskbarProgress(null);
         return;
       }
@@ -253,7 +253,7 @@ export const useShareStore = defineStore("share", {
       const part = p.part && p.parts ? ` · partie ${p.part} sur ${p.parts}` : "";
       const what = `${t.direction === "envoi" ? "Envoi" : "Réception"} de « ${t.label || "partage"} »${part}`;
       const text = p.stage === "reprise" ? `${what} : reprise après une coupure…` : what;
-      transferNotice(text, percent);
+      backgroundTask("partage", { title: "Partage en cours", text, percent });
     },
     dismiss(id: string) {
       this.transfers = this.transfers.filter((t) => t.id !== id);

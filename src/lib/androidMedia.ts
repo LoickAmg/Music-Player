@@ -42,6 +42,8 @@ interface AndroidShareBridge {
   shareText?(text: string): boolean;
   /** Service de premier plan (notification) pendant un partage : Android ne coupe pas l'appli. */
   transferNotice?(text: string, percent: number): void;
+  /** Même notification, avec son titre (« Recherche de pochettes »…) ; versions récentes. */
+  taskNotice?(title: string, text: string, percent: number): void;
   transferDone?(): void;
 }
 
@@ -161,13 +163,15 @@ let lastNotice = "";
 
 /** Android : notification « partage en cours » (percent : 0 à 100, ou -1 si inconnu), qui
  *  garde l'appli en vie écran éteint ou en arrière-plan. Sans effet ailleurs. */
-export function transferNotice(text: string, percent: number) {
+export function transferNotice(text: string, percent: number, title = "Partage en cours") {
   // Une mise à jour par changement visible (Android limite le rythme des notifications).
-  const key = `${percent}|${text}`;
+  const key = `${percent}|${title}|${text}`;
   if (noticeShown && key === lastNotice) return;
   lastNotice = key;
   try {
-    window.AndroidShare?.transferNotice?.(text, percent);
+    const bridge = window.AndroidShare;
+    if (bridge?.taskNotice) bridge.taskNotice(title, text, percent);
+    else bridge?.transferNotice?.(text, percent);
     noticeShown = true;
   } catch {
     // ancienne activité Android
@@ -183,6 +187,33 @@ export function transferNoticeDone() {
   } catch {
     // ancienne activité Android
   }
+}
+
+/** Tâche longue en cours (partage, recherche de pochettes…), par source. */
+export interface BackgroundTask {
+  title: string;
+  text: string;
+  /** 0 à 100, ou -1 si inconnu. */
+  percent: number;
+}
+const tasks = new Map<string, BackgroundTask>();
+
+/**
+ * Déclare (ou retire, avec null) la tâche en cours d'une source. Tant qu'il en reste une, la
+ * notification Android « tâche en cours » garde l'appli en vie hors de l'écran : sans elle,
+ * Android fige l'appli dès qu'on la quitte et la tâche s'arrête (retour du 05/12). La première
+ * tâche déclarée est montrée ; « + N autres » quand il y en a plusieurs.
+ */
+export function backgroundTask(source: string, task: BackgroundTask | null) {
+  if (task) tasks.set(source, task);
+  else tasks.delete(source);
+  const [first, ...others] = [...tasks.values()];
+  if (!first) {
+    transferNoticeDone();
+    return;
+  }
+  const more = others.length ? ` (+ ${others.length} autre${others.length > 1 ? "s" : ""} tâche${others.length > 1 ? "s" : ""})` : "";
+  transferNotice(`${first.text}${more}`, first.percent, first.title);
 }
 
 /** Empêche (vrai) ou rend possible (faux) la mise en veille de l'écran du téléphone. */

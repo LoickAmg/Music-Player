@@ -1551,7 +1551,7 @@ class TransferService : Service() {
     }
     val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
     return builder
-      .setSmallIcon(if (title.startsWith("Mise à jour")) android.R.drawable.stat_sys_download else android.R.drawable.stat_sys_upload)
+      .setSmallIcon(if (title.startsWith("Mise à jour") || title.startsWith("Recherche")) android.R.drawable.stat_sys_download else android.R.drawable.stat_sys_upload)
       .setContentTitle(title)
       .setContentText(text.take(200))
       .setContentIntent(open)
@@ -1623,6 +1623,13 @@ class ShareBridge(private val context: Context) {
   @JavascriptInterface
   fun transferNotice(text: String, percent: Int) {
     TransferService.show(context, text, percent)
+  }
+
+  /** Même notification pour toute tâche longue (recherche de pochettes…), avec son titre :
+   *  tant qu'elle est là, Android ne fige pas l'appli quand on la quitte. */
+  @JavascriptInterface
+  fun taskNotice(title: String, text: String, percent: Int) {
+    TransferService.show(context, text, percent, title.take(60))
   }
 
   @JavascriptInterface
