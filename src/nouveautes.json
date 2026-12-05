@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.18.0",
+    "date": "2026-12-05",
+    "items": [
+      "Proches (Android) : un message ou une demande d'un proche s'affiche en quelques secondes, même quand l'appli est fermée.",
+      "Proches : une playlist reçue dans la discussion arrive vraiment avec tous ses sons, même les très grosses. Touchez « Recevoir la playlist et ses sons » : l'appli de votre proche envoie ceux qui vous manquent, dès qu'elle est ouverte.",
+      "Activité : un nouveau bouton en haut montre tout ce qui tourne (envois, réceptions, téléchargements, pochettes, mise à jour), et sur téléphone une notification suit l'avancement appli fermée.",
+      "Partage par code : un envoi coupé en route (appli fermée) se reprend avec le même code, depuis Activité, là où il s'était arrêté.",
+      "Pochettes : la recherche continue si vous quittez les Réglages, et vous voyez où elle en est ; elle retrouve aussi la pochette par l'album quand le morceau seul n'est pas trouvé.",
+      "Playlists : les boutons du haut (Nouvelle, Envoyer, Recevoir, Spotify) sont rangés proprement, aussi sur téléphone."
+    ]
+  },
+  {
     "version": "0.17.0",
     "date": "2026-12-05",
     "items": [

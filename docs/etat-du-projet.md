@@ -1,13 +1,16 @@
 # État du projet
 
-Mis à jour le **5 décembre 2026** : **0.17.0** publiée (pochettes officielles, playlist envoyée
-avec ses sons), rien en cours. À tenir à jour à chaque version : ce qui vient de sortir, ce qui
+Mis à jour le **5 décembre 2026** : **0.18.0** publiée (notifications poussées, Activité,
+envois reprenables, sons des playlists reçues en discussion), rien en cours. À tenir à jour à chaque version : ce qui vient de sortir, ce qui
 reste, ce qui n'a pas été vérifié.
 
 ## En cours : à reprendre en premier
 
-Rien en cours. **0.17.0 publiée le 04/12** (CI verte, 17 fichiers, `latest.json` 9 plateformes) ;
-`main` à jour avec GitHub, aucune branche locale en attente.
+Rien en cours. **0.18.0 publiée le 05/12** ; `main` à jour avec GitHub, aucune branche locale en
+attente. Notifications poussées : projet Firebase `music-player-cfb44` (propriétaire), secrets
+`GOOGLE_SERVICES_JSON` (GitHub) et `FCM_SERVICE_ACCOUNT` (relais) posés, relais déployé le 05/12 ;
+essai réel réussi sur l'émulateur (appli fermée, notification en 3 s), pas encore sur le Pixel.
+Guide : `docs/notifications-push.md`.
 
 **À vérifier sur de vrais appareils** (essayé seulement sur ordinateur et émulateur) :
 - playlist envoyée avec ses sons entre deux appareils (Proches) ;
@@ -56,6 +59,7 @@ Repères du lot (cadré avec lui le 26/11) :
 
 | Version | Date | Contenu principal |
 | --- | --- | --- |
+| 0.18.0 | 05/12/2026 | Notifications poussées Android (FCM, `PushService.kt` ; le relais envoie un message de données, l'appli relit le journal : une notification, pas de doublon) ; vue Activité (toutes les tâches, pastille, une notification Android « en cours ») ; envoi par code par parties pour toute playlist, état gardé après chaque partie (`sending.rs`), reprise avec le même code ; playlist reçue en discussion : le destinataire demande les sons manquants (mot chiffré « demande-sons »), l'appli de l'expéditeur les envoie par code ; recherche de pochettes suivie hors des Réglages, repli sur l'album ; en-tête Playlists rangé |
 | 0.17.0 | 04/12/2026 | Pochettes officielles des albums (iTunes puis Deezer, `artwork.rs`), cherchées en arrière-plan après chaque téléchargement et par « Retrouver les pochettes » ; vignette YouTube en secours ; fichier non modifiable (Android) → pochette gardée dans le dossier `covers` de l'appli ; playlist envoyée avec ses sons dans la discussion (40 au plus) ; essai « titre et artiste inversés » seulement après « aucun résultat » ; #31 de Jimo0x fusionnée |
 | 0.16.3 | 04/12/2026 | Touche retour d'Android ferme la discussion ; toute la ligne d'un proche ouvre la discussion ; barre de défilement masquée sur écran tactile |
 | 0.16.2 | 04/12/2026 | Écran verrouillé : glisser vers le haut mène à l'écran de verrouillage d'Android ; pochette animée plein écran ↔ barre |
