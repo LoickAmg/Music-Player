@@ -120,7 +120,7 @@ pub fn with_cover(track: &Track, cache_dir: &Path) -> Option<Track> {
     // Titre tel que l'appli l'affiche (« … (Official Video) » retiré pour un lien collé).
     let mut shown = track.clone();
     library::tidy_video_title(&mut shown);
-    let done = match crate::artwork::album_art(&shown.title, &shown.artist, Some(track.duration_secs)) {
+    let done = match crate::artwork::album_art(&shown.title, &shown.artist, &shown.album, Some(track.duration_secs)) {
         Some(art) => library::store_cover(track, &art, cache_dir).is_ok(),
         None => !track.has_cover && library::video_cover(&shown, cache_dir).is_ok(),
     };

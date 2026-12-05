@@ -724,7 +724,7 @@ pub fn embedded_lyrics(path: &Path) -> Option<String> {
 pub fn backfill_cover(track: &Track, cache_dir: &Path) -> Result<(), String> {
     // D'abord la pochette officielle de l'album (catalogue iTunes, carrée) ; la vignette YouTube
     // ne vient qu'en secours.
-    if let Some(art) = crate::artwork::album_art(&track.title, &track.artist, Some(track.duration_secs)) {
+    if let Some(art) = crate::artwork::album_art(&track.title, &track.artist, &track.album, Some(track.duration_secs)) {
         return store_cover(track, &art, cache_dir);
     }
     // Morceau introuvable tel quel (étiquette mal orthographiée…) : la pochette de son album.
@@ -733,6 +733,24 @@ pub fn backfill_cover(track: &Track, cache_dir: &Path) -> Result<(), String> {
         return store_cover(track, &art, cache_dir);
     }
     video_cover(track, cache_dir)
+}
+
+/// Pochette commune d'un album, d'après celles de ses morceaux qui en ont une : l'image la plus
+/// fréquente, si au moins deux morceaux la partagent et qu'aucune autre ne l'égale. Retour du
+/// 05/12 : un seul fichier à l'image fausse la donnait à 2 ou 3 morceaux de son album.
+pub fn shared_album_cover(images: impl Iterator<Item = Vec<u8>>) -> Option<Vec<u8>> {
+    let mut counts: Vec<(Vec<u8>, usize)> = Vec::new();
+    for image in images {
+        match counts.iter_mut().find(|(known, _)| *known == image) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((image, 1)),
+        }
+    }
+    counts.sort_by_key(|c| std::cmp::Reverse(c.1));
+    match counts.as_slice() {
+        [(image, n), rest @ ..] if *n >= 2 && rest.first().is_none_or(|(_, m)| m < n) => Some(image.clone()),
+        _ => None,
+    }
 }
 
 /// Clé d'album pour reprendre la pochette d'un morceau voisin : nom de l'album et artiste de
@@ -976,6 +994,18 @@ mod video_title_tests {
 mod tests {
     use crate::state::Locked;
     use super::*;
+
+    #[test]
+    fn la_pochette_d_un_album_n_est_reprise_que_si_deux_morceaux_la_partagent() {
+        let a = || b"pochette-album".to_vec();
+        let b = || b"image-isolee".to_vec();
+        assert_eq!(shared_album_cover([a(), b(), a()].into_iter()), Some(a()));
+        // Un seul morceau avec une image : on ne sait pas si c'est la bonne.
+        assert_eq!(shared_album_cover([b()].into_iter()), None);
+        // Deux images différentes à égalité : aucune n'est sûre.
+        assert_eq!(shared_album_cover([a(), a(), b(), b()].into_iter()), None);
+        assert_eq!(shared_album_cover(std::iter::empty()), None);
+    }
     use std::fs;
     use std::io::Write;
 

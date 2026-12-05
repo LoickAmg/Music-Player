@@ -186,14 +186,15 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         .collect();
     let total = missing.len() as u64;
     let covers = state.covers_dir();
-    // Un autre morceau du même album a déjà sa pochette : c'est la même, reprise sans réseau.
-    let siblings: std::collections::HashMap<(String, String), (String, String)> = state
-        .library
-        .locked()
-        .iter()
-        .filter(|t| t.has_cover)
-        .filter_map(|t| library::album_key(t).map(|key| (key, (t.path.clone(), t.id.clone()))))
-        .collect();
+    // D'autres morceaux du même album ont déjà leur pochette : reprise sans réseau, si au moins
+    // deux d'entre eux ont la même (un seul fichier à l'image fausse ne la propage pas).
+    let mut siblings: std::collections::HashMap<(String, String), Vec<(String, String)>> = std::collections::HashMap::new();
+    for t in state.library.locked().iter().filter(|t| t.has_cover) {
+        if let Some(key) = library::album_key(t) {
+            siblings.entry(key).or_default().push((t.path.clone(), t.id.clone()));
+        }
+    }
+    let mut album_art: std::collections::HashMap<(String, String), Option<Vec<u8>>> = std::collections::HashMap::new();
     let mut found = 0u64;
     let mut last_error: Option<String> = None;
     for (i, track) in missing.iter().enumerate() {
@@ -207,10 +208,15 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         );
         // Une panique (image ou étiquette inattendue) ne doit ni laisser l'écran sur « Recherche… »
         // sans réponse, ni arrêter les morceaux suivants : elle devient une erreur lisible.
-        let sibling = library::album_key(track)
-            .and_then(|key| siblings.get(&key))
-            .and_then(|(path, id)| library::cover_file(Path::new(path), id, &covers))
-            .and_then(|file| std::fs::read(file).ok());
+        let sibling = library::album_key(track).and_then(|key| {
+            album_art
+                .entry(key.clone())
+                .or_insert_with(|| {
+                    let images = siblings.get(&key).map(Vec::as_slice).unwrap_or_default().iter().take(8).filter_map(|(path, id)| library::cover_file(Path::new(path), id, &covers)).filter_map(|file| std::fs::read(file).ok());
+                    library::shared_album_cover(images)
+                })
+                .clone()
+        });
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &sibling {
             Some(art) => library::store_cover(track, art, &covers).or_else(|_| library::backfill_cover(track, &covers)),
             None => library::backfill_cover(track, &covers),

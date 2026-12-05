@@ -36,6 +36,12 @@ struct Song {
     track_time_millis: Option<f64>,
     #[serde(default)]
     artwork_url100: Option<String>,
+    /// Album où le catalogue range ce morceau : l'album d'origine, un single… ou une compilation.
+    #[serde(default)]
+    collection_name: String,
+    /// Artiste de cet album, quand il diffère (« Various Artists » pour une compilation).
+    #[serde(default)]
+    collection_artist_name: String,
 }
 
 /// Réponse de Deezer : morceaux, avec la pochette de leur album.
@@ -68,6 +74,8 @@ struct DeezerAlbum {
     /// 500 × 500, carrée.
     #[serde(default)]
     cover_big: Option<String>,
+    #[serde(default)]
+    title: String,
 }
 
 impl From<&DeezerSong> for Song {
@@ -77,6 +85,8 @@ impl From<&DeezerSong> for Song {
             artist_name: d.artist.name.clone(),
             track_time_millis: d.duration.map(|s| s * 1000.0),
             artwork_url100: d.album.cover_big.clone(),
+            collection_name: d.album.title.clone(),
+            collection_artist_name: String::new(),
         }
     }
 }
@@ -91,11 +101,36 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
+/// Mots d'un album qui rassemble les morceaux de plusieurs artistes (compilation, playlist
+/// éditoriale) : sa pochette n'est celle d'aucun d'eux.
+const COMPILATION_WORDS: &[&str] = &["hits", "compilation", "playlist", "various", "tubes", "best of", "top 50", "top 100", "now that"];
+
+fn looks_like_compilation(song: &Song) -> bool {
+    let artist = song.collection_artist_name.to_lowercase();
+    let album = song.collection_name.to_lowercase();
+    artist.contains("various") || artist.contains("multi-interpr") || artist.contains("artistes divers") || COMPILATION_WORDS.iter().any(|w| album.contains(w))
+}
+
+/// La pochette de ce résultat est-elle celle du morceau ? Retour du 05/12 : « Signaler » (album
+/// Ipséité) avait reçu l'image de la compilation « French Heat Hits », où le catalogue avait
+/// trouvé le titre. Avec un vrai nom d'album, seul ce même album (ou le single du même titre)
+/// convient ; sans, tout sauf une compilation.
+fn album_fits(song: &Song, title: &str, artist: &str, album: Option<&str>) -> bool {
+    match album {
+        Some(album) => {
+            let candidate_artist = if song.collection_artist_name.is_empty() { &song.artist_name } else { &song.collection_artist_name };
+            same_album(album, artist, &song.collection_name, candidate_artist) || (!looks_like_compilation(song) && same_album(title, artist, &song.collection_name, candidate_artist))
+        }
+        None => !looks_like_compilation(song),
+    }
+}
+
 /// Adresse de la pochette 600 × 600 du résultat qui correspond le mieux, ou `None`.
-fn best_artwork(songs: &[Song], title: &str, artist: &str, duration_secs: Option<f64>) -> Option<String> {
+fn best_artwork(songs: &[Song], title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<String> {
     let wanted = TrackInfo { title, artist, duration_secs };
     songs
         .iter()
+        .filter(|song| album_fits(song, title, artist, album))
         .filter_map(|song| {
             let art = song.artwork_url100.as_deref()?;
             let candidate = TrackInfo {
@@ -113,15 +148,17 @@ fn best_artwork(songs: &[Song], title: &str, artist: &str, duration_secs: Option
 /// Pochette officielle (JPEG) du morceau, ou `None` : pas de réseau, catalogues muets, ou aucun
 /// résultat assez proche (on ne met jamais la pochette d'un autre morceau). iTunes d'abord,
 /// Deezer ensuite (il connaît mieux certains artistes africains et francophones).
-pub fn album_art(title: &str, artist: &str, duration_secs: Option<f64>) -> Option<Vec<u8>> {
+/// `album` : le nom d'album des étiquettes, s'il y en a un vrai ; la pochette doit être la sienne.
+pub fn album_art(title: &str, artist: &str, album: &str, duration_secs: Option<f64>) -> Option<Vec<u8>> {
     let title = title.trim();
     if title.is_empty() {
         return None;
     }
     let artist = if artist == UNKNOWN_ARTIST { "" } else { artist.trim() };
+    let album = Some(album.trim()).filter(|a| !a.is_empty() && *a != UNKNOWN_ALBUM && !artist.is_empty());
     let term = format!("{artist} {title}").trim().to_string();
     let agent = agent();
-    let url = itunes_artwork(&agent, &term, title, artist, duration_secs).or_else(|| deezer_artwork(&agent, &term, title, artist, duration_secs))?;
+    let url = itunes_artwork(&agent, &term, title, artist, album, duration_secs).or_else(|| deezer_artwork(&agent, &term, title, artist, album, duration_secs))?;
     download_image(&agent, &url)
 }
 
@@ -199,7 +236,7 @@ pub fn album_cover(album: &str, artist: &str) -> Option<Vec<u8>> {
     download_image(&agent, &url)
 }
 
-fn itunes_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, duration_secs: Option<f64>) -> Option<String> {
+fn itunes_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<String> {
     let mut reply = agent
         .get(SEARCH)
         .header("User-Agent", USER_AGENT)
@@ -213,17 +250,17 @@ fn itunes_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, du
         return None;
     }
     let body: SearchReply = reply.body_mut().with_config().limit(2 * 1024 * 1024).read_json().ok()?;
-    best_artwork(&body.results, title, artist, duration_secs)
+    best_artwork(&body.results, title, artist, album, duration_secs)
 }
 
-fn deezer_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, duration_secs: Option<f64>) -> Option<String> {
+fn deezer_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<String> {
     let mut reply = agent.get(DEEZER).header("User-Agent", USER_AGENT).query("q", term).query("limit", "15").call().ok()?;
     if reply.status().as_u16() != 200 {
         return None;
     }
     let body: DeezerReply = reply.body_mut().with_config().limit(2 * 1024 * 1024).read_json().ok()?;
     let songs: Vec<Song> = body.data.iter().map(Song::from).collect();
-    best_artwork(&songs, title, artist, duration_secs)
+    best_artwork(&songs, title, artist, album, duration_secs)
 }
 
 fn download_image(agent: &ureq::Agent, url: &str) -> Option<Vec<u8>> {
@@ -254,20 +291,64 @@ mod tests {
 
     #[test]
     fn picks_the_matching_song_and_asks_for_the_large_square_image() {
-        let url = best_artwork(&songs(REPLY), "Blinding Lights", "The Weeknd", Some(201.0));
+        let url = best_artwork(&songs(REPLY), "Blinding Lights", "The Weeknd", None, Some(201.0));
         assert_eq!(url.as_deref(), Some("https://is1.example/weeknd/600x600bb.jpg"));
     }
 
     #[test]
     fn never_takes_the_cover_of_another_song() {
-        assert_eq!(best_artwork(&songs(REPLY), "Starboy", "The Weeknd", Some(230.0)), None);
-        assert_eq!(best_artwork(&songs(r#"{"resultCount":0,"results":[]}"#), "Blinding Lights", "The Weeknd", None), None);
+        assert_eq!(best_artwork(&songs(REPLY), "Starboy", "The Weeknd", None, Some(230.0)), None);
+        assert_eq!(best_artwork(&songs(r#"{"resultCount":0,"results":[]}"#), "Blinding Lights", "The Weeknd", None, None), None);
+    }
+
+    /// Retour du 05/12 : « Signaler » (Damso, album Ipséité) avait reçu la pochette d'une
+    /// compilation Deezer qui contient le titre.
+    const SIGNALER: &str = r#"{"data":[
+        {"title":"Ε. Signaler","duration":215,"artist":{"name":"Damso"},"album":{"title":"French Heat Hits","cover_big":"https://cdn.example/compil/500x500.jpg"}},
+        {"title":"Ε. Signaler","duration":215,"artist":{"name":"Damso"},"album":{"title":"Ipséité","cover_big":"https://cdn.example/ipseite/500x500.jpg"}}
+    ]}"#;
+
+    fn deezer(json: &str) -> Vec<Song> {
+        let reply: DeezerReply = serde_json::from_str(json).expect("réponse de Deezer");
+        reply.data.iter().map(Song::from).collect()
+    }
+
+    #[test]
+    fn takes_the_cover_of_the_track_album_never_a_compilation() {
+        let all = deezer(SIGNALER);
+        assert_eq!(best_artwork(&all, "Ε. Signaler", "Damso", Some("Ipséité"), Some(215.0)).as_deref(), Some("https://cdn.example/ipseite/500x500.jpg"));
+        // Seule la compilation connaît le titre : rien (la recherche de l'album prend le relais).
+        let compil_only = deezer(&SIGNALER.replace("\"Ipséité\"", "\"French Heat Hits\""));
+        assert_eq!(best_artwork(&compil_only, "Ε. Signaler", "Damso", Some("Ipséité"), Some(215.0)), None);
+        // Sans nom d'album dans les étiquettes : une compilation n'est pas prise non plus.
+        assert_eq!(best_artwork(&compil_only, "Ε. Signaler", "Damso", None, Some(215.0)), None);
+        assert_eq!(best_artwork(&all, "Ε. Signaler", "Damso", None, Some(215.0)).as_deref(), Some("https://cdn.example/ipseite/500x500.jpg"));
+    }
+
+    #[test]
+    fn a_single_of_the_same_title_or_an_itunes_compilation() {
+        let single = r#"{"results":[{"trackName":"Blinding Lights","artistName":"The Weeknd","trackTimeMillis":200040,"collectionName":"Blinding Lights - Single","artworkUrl100":"https://is1.example/single/100x100bb.jpg"}]}"#;
+        assert_eq!(best_artwork(&songs(single), "Blinding Lights", "The Weeknd", Some("After Hours"), Some(200.0)).as_deref(), Some("https://is1.example/single/600x600bb.jpg"));
+        let compil = r#"{"results":[{"trackName":"Blinding Lights","artistName":"The Weeknd","collectionArtistName":"Various Artists","trackTimeMillis":200040,"collectionName":"Summer 2020","artworkUrl100":"https://is1.example/compil/100x100bb.jpg"}]}"#;
+        assert_eq!(best_artwork(&songs(compil), "Blinding Lights", "The Weeknd", None, Some(200.0)), None);
+        assert_eq!(best_artwork(&songs(compil), "Blinding Lights", "The Weeknd", Some("After Hours"), Some(200.0)), None);
+    }
+
+    /// Réseau : la pochette de « Signaler » est celle de l'album Ipséité, pas d'une compilation.
+    /// `MP_POCHETTE` : fichier où l'écrire pour la regarder.
+    #[test]
+    #[ignore]
+    fn vraie_pochette_sans_compilation() {
+        let art = album_art("Ε. Signaler", "Damso", "Ipséité", Some(202.0)).expect("pochette trouvée");
+        if let Ok(path) = std::env::var("MP_POCHETTE") {
+            std::fs::write(path, &art).expect("écriture");
+        }
     }
 
     #[test]
     fn ignores_results_without_artwork() {
         let json = r#"{"results":[{"trackName":"Blinding Lights","artistName":"The Weeknd","trackTimeMillis":200040}]}"#;
-        assert_eq!(best_artwork(&songs(json), "Blinding Lights", "The Weeknd", Some(200.0)), None);
+        assert_eq!(best_artwork(&songs(json), "Blinding Lights", "The Weeknd", None, Some(200.0)), None);
     }
 
     #[test]
@@ -278,7 +359,7 @@ mod tests {
         ]}"#;
         let reply: DeezerReply = serde_json::from_str(json).expect("réponse de Deezer");
         let songs: Vec<Song> = reply.data.iter().map(Song::from).collect();
-        assert_eq!(best_artwork(&songs, "Don't", "Bryson Tiller", Some(199.0)).as_deref(), Some("https://cdn.example/dont/500x500.jpg"));
+        assert_eq!(best_artwork(&songs, "Don't", "Bryson Tiller", None, Some(199.0)).as_deref(), Some("https://cdn.example/dont/500x500.jpg"));
     }
 
     #[test]
@@ -308,7 +389,7 @@ mod tests {
     #[test]
     #[ignore]
     fn vraie_pochette() {
-        let art = album_art("Blinding Lights", "The Weeknd", Some(200.0)).expect("pochette trouvée");
+        let art = album_art("Blinding Lights", "The Weeknd", "After Hours", Some(200.0)).expect("pochette trouvée");
         println!("pochette : {} octets", art.len());
         assert!(art.len() > 10_000);
     }
