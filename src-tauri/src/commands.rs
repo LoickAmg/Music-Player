@@ -1474,11 +1474,13 @@ pub fn remote_send_start(
     let relay = relay_or_default(relay)?;
     // Grosse playlist : envoi par cycles (parties de 150 Mo / 40 morceaux au plus, une à une),
     // chaque partie importée dès son arrivée chez le destinataire.
+    // Toute playlist passe par là (même en une partie) : l'envoi est gardé sur le disque et peut
+    // être repris avec le même code si l'appli est fermée en route.
     if let crate::transfer::Item::Playlist(id) = &item {
         let (name, theme, parts) = sharing::playlist_parts(&app.state::<AppState>(), id)?;
-        if parts.len() > 1 {
-            return remote_send_parts(app, relay, &from, transfer_id, name, theme, parts);
-        }
+        let tracks: Vec<Track> = parts.into_iter().flatten().collect();
+        let job = PartsJob { name, theme, who: None, code: None, start: 0, saved_id: None };
+        return send_by_parts(app, relay, &from, transfer_id, tracks, job);
     }
     let (path, offer) = crate::transfer::prepare(&app, &item, &from)?;
     let pending = match crate::remote::open_send(&relay) {
@@ -1498,47 +1500,103 @@ pub fn remote_send_start(
     Ok(RemoteStart { code })
 }
 
-/// Envoi par cycles d'une playlist : chaque partie est préparée juste avant d'être envoyée
-/// (pas toute la playlist en double dans le stockage), avec le même code.
-fn remote_send_parts(
-    app: AppHandle,
-    relay: String,
-    from: &str,
-    transfer_id: String,
+/// Ce qu'il faut savoir d'un envoi par parties, en plus des morceaux.
+struct PartsJob {
     name: String,
     theme: Option<String>,
-    parts: Vec<Vec<Track>>,
-) -> Result<RemoteStart, String> {
+    /// À qui (discussion), pour la reprise.
+    who: Option<String>,
+    /// Code imposé (choisi par le destinataire, ou envoi repris) ; sinon une salle neuve.
+    code: Option<crate::remote::Code>,
+    /// Première partie à envoyer (reprise).
+    start: usize,
+    /// Identifiant de l'envoi gardé sur le disque (reprise) ; sinon un nouveau.
+    saved_id: Option<String>,
+}
+
+/// Envoi par cycles (parties de 150 Mo / 40 morceaux au plus), avec le même code du début à la
+/// fin. Plus rapide qu'avant : la partie suivante est préparée pendant que la précédente part
+/// (avant, chaque partie attendait sa préparation puis 3 s). Gardé sur le disque après chaque
+/// partie (`sending`) : appli fermée en route, l'envoi se reprend avec le même code, à la
+/// partie où il s'était arrêté.
+fn send_by_parts(app: AppHandle, relay: String, from: &str, transfer_id: String, tracks: Vec<Track>, job: PartsJob) -> Result<RemoteStart, String> {
+    if tracks.is_empty() {
+        return Err("Aucun de ces morceaux n'est encore dans la bibliothèque.".into());
+    }
     let dir = share_temp_dir(&app).ok_or("Dossier temporaire indisponible.")?;
-    let pending = crate::remote::open_send(&relay)?;
-    let code = pending.code.clone();
+    let data_dir = app.state::<AppState>().data_dir.clone();
+    let track_ids: Vec<String> = tracks.iter().map(|t| t.id.clone()).collect();
+    let parts = sharing::split_parts(tracks, sharing::file_size);
+    let count = parts.len();
+    let start = job.start.min(count.saturating_sub(1));
+    // Salle neuve (code à donner), ou salle d'un code déjà connu, rejointe à chaque partie.
+    let (mut first, code) = match job.code {
+        Some(code) => (None, code),
+        None => {
+            let pending = crate::remote::open_send(&relay)?;
+            let code = pending.code.clone();
+            (Some(pending), code)
+        }
+    };
     let text = code.text();
+    let saved_id = job.saved_id.unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+    let mut saved = crate::sending::SavedSend {
+        id: saved_id.clone(),
+        code: text.clone(),
+        name: job.name.clone(),
+        theme: job.theme.clone(),
+        track_ids,
+        next: start,
+        parts: count,
+        who: job.who,
+        at: crate::sending::now(),
+    };
+    crate::sending::save(&data_dir, &saved);
+    crate::sending::mark_running(&saved_id, true);
     let cancel = crate::transfer::cancel_flag(&transfer_id);
     let from: String = if from.trim().is_empty() { "Music Player".into() } else { from.trim().chars().take(40).collect() };
     let group = uuid::Uuid::new_v4().simple().to_string();
-    let count = parts.len();
-    let tracks: usize = parts.iter().map(Vec::len).sum();
+    let tracks_total: usize = parts.iter().map(Vec::len).sum();
+    let (name, theme) = (job.name, job.theme);
     std::thread::spawn(move || {
-        let mut first = Some(pending);
-        let result = (|| -> Result<(), String> {
-            for (i, part) in parts.iter().enumerate() {
-                crate::transfer::cancelled(&cancel)?;
-                let path = dir.join(format!("{group}-{i}.{}", sharing::EXTENSION));
-                let prepared = sharing::export_playlist_part(&path, &name, theme.clone(), part)
+        // Préparation en avance d'une partie : pendant qu'une partie part, la suivante s'écrit.
+        let (ready, prepared) = std::sync::mpsc::sync_channel::<(usize, PathBuf, Result<u64, String>)>(1);
+        let prep_parts = parts.clone();
+        let (prep_dir, prep_name, prep_theme, prep_group) = (dir.clone(), name.clone(), theme.clone(), group.clone());
+        let prep_cancel = crate::transfer::cancel_flag(&transfer_id);
+        std::thread::spawn(move || {
+            for (i, part) in prep_parts.iter().enumerate().skip(start) {
+                if prep_cancel.load(Ordering::SeqCst) {
+                    return;
+                }
+                let path = prep_dir.join(format!("{prep_group}-{i}.{}", sharing::EXTENSION));
+                let size = sharing::export_playlist_part(&path, &prep_name, prep_theme.clone(), part)
                     .and_then(|()| std::fs::metadata(&path).map(|m| m.len()).map_err(|e| e.to_string()));
-                let size = match prepared {
+                if ready.send((i, path.clone(), size)).is_err() {
+                    let _ = std::fs::remove_file(&path);
+                    return;
+                }
+            }
+        });
+        let result = (|| -> Result<(), String> {
+            for (i, path, size) in prepared.iter() {
+                let size = match size {
                     Ok(size) => size,
                     Err(e) => {
                         let _ = std::fs::remove_file(&path);
                         return Err(e);
                     }
                 };
+                if let Err(e) = crate::transfer::cancelled(&cancel) {
+                    let _ = std::fs::remove_file(&path);
+                    return Err(e);
+                }
                 let offer = crate::transfer::Offer {
                     id: format!("{group}-{i}"),
                     from: from.clone(),
                     kind: "playlist".into(),
                     name: name.clone(),
-                    tracks,
+                    tracks: tracks_total,
                     size,
                     acks: true,
                     part: i,
@@ -1553,33 +1611,111 @@ fn remote_send_parts(
                         Some(p) => Ok(p),
                         None => crate::remote::rejoin_send(&relay, &code, &cancel),
                     };
-                    let sent = link.and_then(|p| p.finish(&relay, &path, &offer, &cancel, report_part(&app, &transfer_id, i, count, (done_tracks, tracks))));
+                    let sent = link.and_then(|p| p.finish(&relay, &path, &offer, &cancel, report_part(&app, &transfer_id, i, count, (done_tracks, tracks_total))));
                     match sent {
                         Ok(()) => break Ok(()),
-                        // Première partie : le destinataire n'a encore rien reçu, rien à reprendre
+                        // Première partie de cet envoi : le destinataire n'a encore rien reçu ici
                         // (attente et nouveaux essais habituels de l'envoi).
-                        Err(e) if i == 0 || crate::transfer::cancelled(&cancel).is_err() || e.contains("refus") => break Err(e),
+                        Err(e) if i == start || crate::transfer::cancelled(&cancel).is_err() || e.contains("refus") => break Err(e),
                         Err(e) => {
                             let since = *cut_since.get_or_insert_with(std::time::Instant::now);
                             if since.elapsed() >= RESUME_WINDOW {
                                 break Err(e);
                             }
-                            resume_report(&app, &transfer_id, i, count, (done_tracks, tracks), "du destinataire");
+                            resume_report(&app, &transfer_id, i, count, (done_tracks, tracks_total), "du destinataire");
                             crate::transfer::pause(Duration::from_secs(5), &cancel)?;
                         }
                     }
                 };
                 let _ = std::fs::remove_file(&path);
                 sent.map_err(|e| if i > 0 { format!("Partie {} sur {count} non envoyée : {e}", i + 1) } else { e })?;
+                saved.next = i + 1;
+                saved.at = crate::sending::now();
+                crate::sending::save(&data_dir, &saved);
                 if i + 1 < count {
-                    crate::transfer::pause(Duration::from_secs(3), &cancel)?;
+                    // Le temps que le destinataire importe la partie et revienne dans la salle.
+                    crate::transfer::pause(Duration::from_secs(1), &cancel)?;
                 }
             }
             Ok(())
         })();
+        // Fini, annulé ou refusé : rien à reprendre. Sinon (coupure, appli fermée), l'envoi
+        // reste proposé à la reprise avec le même code.
+        let over = result.is_ok() || crate::transfer::cancelled(&cancel).is_err() || result.as_ref().is_err_and(|e| e.contains("refus"));
+        if over {
+            crate::sending::forget(&data_dir, &saved.id);
+        }
+        crate::sending::mark_running(&saved.id, false);
         finish_report(&app, &transfer_id, &result);
     });
     Ok(RemoteStart { code: text })
+}
+
+/// Envoie ces morceaux (une partie des sons d'une playlist) avec le code choisi par le
+/// destinataire : il les a demandés depuis une discussion (sons qu'il n'a pas déjà), et attend
+/// dans la salle de ce code. Mêmes parties, même reprise qu'un envoi par code.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TracksRequest {
+    pub track_ids: Vec<String>,
+    /// Nom de la playlist d'où viennent les sons.
+    pub name: String,
+    pub code: String,
+    /// À qui (nom du proche), pour l'activité et la reprise.
+    pub who: Option<String>,
+}
+
+#[tauri::command(async)]
+pub fn remote_send_tracks(app: AppHandle, request: TracksRequest, from: String, relay: Option<String>, transfer_id: String) -> Result<RemoteStart, String> {
+    let relay = relay_or_default(relay)?;
+    let TracksRequest { track_ids, name, code, who } = request;
+    let code = crate::remote::parse_code(&code)?;
+    let tracks: Vec<Track> = {
+        let state = app.state::<AppState>();
+        let library = state.library.locked();
+        let by_id: std::collections::HashMap<&str, &Track> = library.iter().map(|t| (t.id.as_str(), t)).collect();
+        track_ids.iter().filter_map(|id| by_id.get(id.as_str()).map(|t| (*t).clone())).collect()
+    };
+    let job = PartsJob { name, theme: None, who, code: Some(code), start: 0, saved_id: None };
+    send_by_parts(app, relay, &from, transfer_id, tracks, job)
+}
+
+/// Code neuf (le destinataire le choisit et le donne à l'expéditeur dans la discussion).
+#[tauri::command]
+pub fn new_share_code() -> String {
+    crate::remote::new_code().text()
+}
+
+/// Envois par code interrompus (appli fermée en route), à reprendre avec le même code.
+#[tauri::command]
+pub fn pending_remote_sends(app: AppHandle) -> Vec<crate::sending::SavedSendInfo> {
+    crate::sending::pending(&app.state::<AppState>().data_dir)
+}
+
+/// Reprend un envoi interrompu, avec le même code, à la partie où il s'était arrêté. Si des
+/// morceaux ont quitté la bibliothèque entre-temps, le découpage change : on repart du début
+/// (le destinataire ne garde pas deux fois un morceau déjà reçu).
+#[tauri::command(async)]
+pub fn resume_remote_send(app: AppHandle, id: String, from: String, relay: Option<String>, transfer_id: String) -> Result<RemoteStart, String> {
+    let relay = relay_or_default(relay)?;
+    let data_dir = app.state::<AppState>().data_dir.clone();
+    let saved = crate::sending::load(&data_dir, &id).ok_or("Cet envoi n'est plus disponible.")?;
+    let code = crate::remote::parse_code(&saved.code)?;
+    let tracks: Vec<Track> = {
+        let state = app.state::<AppState>();
+        let library = state.library.locked();
+        let by_id: std::collections::HashMap<&str, &Track> = library.iter().map(|t| (t.id.as_str(), t)).collect();
+        saved.track_ids.iter().filter_map(|id| by_id.get(id.as_str()).map(|t| (*t).clone())).collect()
+    };
+    let start = if tracks.len() == saved.track_ids.len() { saved.next } else { 0 };
+    let job = PartsJob { name: saved.name, theme: saved.theme, who: saved.who, code: Some(code), start, saved_id: Some(saved.id) };
+    send_by_parts(app, relay, &from, transfer_id, tracks, job)
+}
+
+/// Abandonne un envoi interrompu (il ne sera plus proposé).
+#[tauri::command]
+pub fn forget_remote_send(app: AppHandle, id: String) {
+    crate::sending::forget(&app.state::<AppState>().data_dir, &id);
 }
 
 /// Reçoit ce qui est envoyé avec ce code, puis l'importe dans la bibliothèque.
@@ -1589,13 +1725,14 @@ pub fn remote_receive(
     code: String,
     relay: Option<String>,
     transfer_id: String,
+    patient: Option<bool>,
 ) -> Result<ImportResult, String> {
     let relay = relay_or_default(relay)?;
     let code = crate::remote::parse_code(&code)?;
     let dir = share_temp_dir(&app).ok_or("Dossier temporaire indisponible.")?;
     let dest = dir.join(format!("{transfer_id}.{}", sharing::EXTENSION));
     let cancel = crate::transfer::cancel_flag(&transfer_id);
-    let result = receive_all(&app, &relay, &code, &dest, &cancel, &transfer_id);
+    let result = receive_all(&app, &relay, &code, &dest, &cancel, &transfer_id, patient.unwrap_or(false));
     let _ = std::fs::remove_file(&dest);
     finish_report(&app, &transfer_id, &result.as_ref().map(|_| ()).map_err(Clone::clone));
     result
@@ -1612,13 +1749,20 @@ fn receive_all(
     dest: &Path,
     cancel: &std::sync::atomic::AtomicBool,
     transfer_id: &str,
+    patient: bool,
 ) -> Result<ImportResult, String> {
     let resume_file = share_temp_dir(app).map(|d| d.join(RESUME_FILE));
     let resumed = resume_file.as_deref().and_then(|f| PartsResume::load(f, code));
     let (mut total, parts, start, tracks_total) = match resumed {
         Some(r) => (r.total, r.parts, r.next, r.tracks_total),
         None => {
-            let first = crate::remote::receive(relay, code, dest, cancel, report(app, transfer_id))?;
+            // Sons demandés depuis une discussion : l'expéditeur doit d'abord voir la demande
+            // (son appli ouverte) ; on l'attend 10 minutes au lieu de 2.
+            let first = if patient {
+                crate::remote::receive_part(relay, code, dest, cancel, true, report(app, transfer_id))?
+            } else {
+                crate::remote::receive(relay, code, dest, cancel, report(app, transfer_id))?
+            };
             let parts = first.parts;
             let total = crate::transfer::import_received_into(app, dest, None, parts <= 1)?;
             if parts <= 1 {

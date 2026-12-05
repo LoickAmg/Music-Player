@@ -181,10 +181,15 @@ pub fn playlist_parts(state: &AppState, playlist_id: &str) -> Result<PlaylistPar
     if tracks.is_empty() {
         return Err("Cette playlist est vide (ou ses morceaux ne sont plus dans la bibliothèque).".to_string());
     }
-    Ok((name, theme, split_parts(tracks, |t| fs::metadata(&t.path).map(|m| m.len()).unwrap_or(0))))
+    Ok((name, theme, split_parts(tracks, file_size)))
 }
 
-fn split_parts(tracks: Vec<Track>, size_of: impl Fn(&Track) -> u64) -> Vec<Vec<Track>> {
+/// Taille d'un fichier de la bibliothèque (0 s'il n'est plus là), pour découper en parties.
+pub fn file_size(track: &Track) -> u64 {
+    fs::metadata(&track.path).map(|m| m.len()).unwrap_or(0)
+}
+
+pub fn split_parts(tracks: Vec<Track>, size_of: impl Fn(&Track) -> u64) -> Vec<Vec<Track>> {
     let mut parts: Vec<Vec<Track>> = Vec::new();
     let mut current: Vec<Track> = Vec::new();
     let mut bytes = 0u64;

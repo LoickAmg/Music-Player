@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  SavedSend,
   AlignModelStatus,
   DuplicateOutcome,
   FetchAvailability,
@@ -200,8 +201,17 @@ export const api = {
   /** Réserve une salle sur le relais ; renvoie le code à transmettre au destinataire. */
   remoteSendStart: (item: ShareItem, from: string, relay: string | null, transferId: string) =>
     invoke<{ code: string }>("remote_send_start", { item, from, relay, transferId }),
-  remoteReceive: (code: string, relay: string | null, transferId: string) =>
-    invoke<ShareImportResult>("remote_receive", { code, relay, transferId }),
+  remoteReceive: (code: string, relay: string | null, transferId: string, patient = false) =>
+    invoke<ShareImportResult>("remote_receive", { code, relay, transferId, patient }),
+  /** Sons demandés depuis une discussion : envoyés avec le code choisi par le destinataire. */
+  remoteSendTracks: (request: { trackIds: string[]; name: string; code: string; who: string | null }, from: string, relay: string | null, transferId: string) =>
+    invoke<{ code: string }>("remote_send_tracks", { request, from, relay, transferId }),
+  newShareCode: () => invoke<string>("new_share_code"),
+  /** Envois par code interrompus (appli fermée en route), à reprendre avec le même code. */
+  pendingRemoteSends: () => invoke<SavedSend[]>("pending_remote_sends"),
+  resumeRemoteSend: (id: string, from: string, relay: string | null, transferId: string) =>
+    invoke<{ code: string }>("resume_remote_send", { id, from, relay, transferId }),
+  forgetRemoteSend: (id: string) => invoke<void>("forget_remote_send", { id }),
   transferCancel: (id: string) => invoke<void>("transfer_cancel", { id }),
   /** Morceaux reçus rangés dans le dossier visible au démarrage : [ancien id, nouveau]. */
   takeMovedTracks: () => invoke<[string, string][]>("take_moved_tracks"),

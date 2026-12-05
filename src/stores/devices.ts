@@ -130,7 +130,11 @@ export const useDevicesStore = defineStore("devices", {
     },
     async init() {
       if (this.myId) return;
-      this.myId = await api.deviceIdentity().catch(() => "");
+      try {
+        this.myId = (await api.deviceIdentity()) ?? "";
+      } catch {
+        this.myId = "";
+      }
     },
 
     /** Ma liste de morceaux, publiée avec l'état synchronisé. */

@@ -19,7 +19,14 @@ const covers = useCoversStore();
 const updater = useUpdaterStore();
 const ui = useUiStore();
 
-onMounted(() => void fetchStore.initialize());
+onMounted(() => {
+  void fetchStore.initialize();
+  void share.loadInterrupted();
+});
+async function resume(id: string) {
+  const code = await share.resumeInterrupted(id);
+  if (code) ui.notify(`Envoi repris avec le même code (${code}) : la personne le saisit de nouveau si sa réception s'est arrêtée.`);
+}
 
 const chats = computed(() => activity.tasks.filter((t) => t.kind === "discussion"));
 const finishedTransfers = computed(() => share.transfers.filter((t) => !isRunning(t)).length);
@@ -36,10 +43,25 @@ function clearTransfers() {
       la notification « en cours » montre l'avancement hors de l'appli.
     </p>
 
-    <p v-if="!activity.hasHistory && !covers.progress" class="empty">
+    <p v-if="!activity.hasHistory && !covers.progress && !share.interrupted.length" class="empty">
       <Icon name="activity" :size="28" />
       <span>Rien en cours pour l'instant.</span>
     </p>
+
+    <section v-if="share.interrupted.length" class="block" aria-labelledby="act-stopped">
+      <header><h2 id="act-stopped">Envois interrompus</h2></header>
+      <div v-for="s in share.interrupted" :key="s.id" class="row">
+        <strong>« {{ s.name }} »<template v-if="s.who"> pour {{ s.who }}</template></strong>
+        <span class="muted"
+          >{{ s.next ? `Arrêté après la partie ${s.next} sur ${s.parts}` : "Arrêté avant le premier envoi" }} · {{ s.tracks }} morceau{{ s.tracks > 1 ? "x" : "" }} · code
+          {{ s.code }}</span
+        >
+        <div class="row-actions">
+          <button type="button" class="pill pill-accent" @click="resume(s.id)">Reprendre</button>
+          <button type="button" class="pill pill-ghost" @click="share.forgetInterrupted(s.id)">Abandonner</button>
+        </div>
+      </div>
+    </section>
 
     <section v-if="share.transfers.length" class="block" aria-labelledby="act-share">
       <header>
@@ -128,6 +150,11 @@ function clearTransfers() {
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--bg-active);
+}
+.row-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: 6px;
 }
 .muted {
   color: var(--text-2);

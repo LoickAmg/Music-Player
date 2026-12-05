@@ -6,7 +6,7 @@ import { taskbarProgress } from "@/lib/taskbar";
 import { useDevicesStore } from "./devices";
 import { useLibraryStore } from "./library";
 import { usePlaylistsStore } from "./playlists";
-import type { NearbyPeer, ShareImportResult, ShareItem, ShareOffer, TransferProgress } from "@/lib/types";
+import type { NearbyPeer, SavedSend, ShareImportResult, ShareItem, ShareOffer, TransferProgress } from "@/lib/types";
 
 // Réglages du partage (par appareil).
 const VISIBLE_KEY = "mp:share-visible";
@@ -109,6 +109,8 @@ export const useShareStore = defineStore("share", {
     /** Code d'ami (Proches) annoncé aux voisins, s'il est activé. */
     friendCode: null as string | null,
     shared: readShared(),
+    /** Envois par code interrompus (appli fermée en route) : à reprendre avec le même code. */
+    interrupted: [] as SavedSend[],
   }),
   getters: {
     relayInUse: (s): string | null => s.relay.trim() || s.defaultRelay,
@@ -122,6 +124,11 @@ export const useShareStore = defineStore("share", {
         this.defaultRelay = null;
       }
       await this.setDeviceName(deviceName);
+      await this.loadInterrupted();
+      if (this.interrupted.length) {
+        const first = this.interrupted[0];
+        alert("partages", "Envoi interrompu", `« ${first.name} » s'est arrêté en route : reprenez-le avec le même code depuis Activité.`);
+      }
       // Morceaux reçus déplacés dans « Musique/Music Player/Reçus » : nouveaux identifiants.
       const moved = new Map(await api.takeMovedTracks().catch(() => [] as [string, string][]));
       if (moved.size) {
@@ -223,11 +230,14 @@ export const useShareStore = defineStore("share", {
       updateRate(t, p.done, moving);
       t.progress = { ...p, message: p.message ?? null };
       if (p.stage === "fini") this.noteSent(t);
+      if (p.stage === "erreur" && t.direction === "envoi" && t.code) void this.loadInterrupted();
       this.syncBackground();
     },
     finish(id: string, stage: TransferProgress["stage"], message: string | null) {
       const t = this.byId(id);
       if (t) t.progress = { ...t.progress, stage, message };
+      // Envoi par code coupé : il devient reprenable (gardé sur le disque par Rust).
+      if (t && t.direction === "envoi" && t.code && stage === "erreur") void this.loadInterrupted();
       if (t && stage === "fini") this.noteSent(t);
       this.syncBackground();
     },
@@ -312,6 +322,48 @@ export const useShareStore = defineStore("share", {
         return null;
       }
     },
+    async loadInterrupted() {
+      try {
+        this.interrupted = (await api.pendingRemoteSends()) ?? [];
+      } catch {
+        this.interrupted = [];
+      }
+    },
+    /** Reprend un envoi interrompu, même code : le destinataire le saisit de nouveau (ou sa
+     *  réception, toujours ouverte, se reconnecte) et repart de la partie manquante. */
+    async resumeInterrupted(id: string): Promise<string | null> {
+      const saved = this.interrupted.find((s) => s.id === id);
+      if (!saved) return null;
+      this.interrupted = this.interrupted.filter((s) => s.id !== id);
+      const t = this.track({ id: newId(), direction: "envoi", label: saved.name, peer: null, code: saved.code, meta: saved.who ? { who: saved.who, via: "discussion" } : undefined });
+      try {
+        const { code } = await api.resumeRemoteSend(id, this.deviceName, this.relay.trim() || null, t.id);
+        t.code = code;
+        return code;
+      } catch (e) {
+        this.finish(t.id, "erreur", String(e));
+        void this.loadInterrupted();
+        return null;
+      }
+    },
+    async forgetInterrupted(id: string) {
+      this.interrupted = this.interrupted.filter((s) => s.id !== id);
+      await api.forgetRemoteSend(id).catch(() => {});
+    },
+    /** Sons demandés par un proche depuis une discussion : envoyés avec son code (il attend
+     *  dans la salle). Suivi dans Activité, repris comme un envoi par code. */
+    async sendRequestedTracks(request: { trackIds: string[]; name: string; code: string; who: string | null }): Promise<boolean> {
+      const t = this.track({ id: newId(), direction: "envoi", label: request.name, peer: null, code: request.code, meta: { who: request.who ?? undefined, via: "discussion" } });
+      t.trackIds = request.trackIds;
+      try {
+        await api.remoteSendTracks(request, this.deviceName, this.relay.trim() || null, t.id);
+        return true;
+      } catch (e) {
+        this.finish(t.id, "erreur", String(e));
+        return false;
+      }
+    },
+
     /** Réception avec un code saisi. */
     async receiveRemote(code: string): Promise<Transfer> {
       const t = this.receiveRemoteTracked(code, "");
@@ -326,20 +378,21 @@ export const useShareStore = defineStore("share", {
       return t;
     },
     /** Réception suivie : le transfert, qui continue en arrière-plan. */
-    receiveRemoteTracked(code: string, label: string): Transfer {
+    receiveRemoteTracked(code: string, label: string, meta?: Transfer["meta"], patient = false): Transfer {
       const t = this.track({
         id: newId(),
         direction: "reception",
         label,
         peer: null,
         code: code.trim(),
+        meta,
       });
-      void this.runReceive(t, code);
+      void this.runReceive(t, code, patient);
       return t;
     },
-    async runReceive(t: Transfer, code: string) {
+    async runReceive(t: Transfer, code: string, patient = false) {
       try {
-        t.result = await api.remoteReceive(code, this.relay.trim() || null, t.id);
+        t.result = await api.remoteReceive(code, this.relay.trim() || null, t.id, patient);
         if (!t.label || t.result.kind !== "track") t.label = t.result.name;
         this.noteShared(t.result.track_ids, "recu", t.meta);
         this.finish(t.id, "fini", null);

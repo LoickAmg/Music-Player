@@ -23,6 +23,7 @@ pub mod power;
 pub mod queue;
 pub mod remote;
 pub mod sealed;
+pub mod sending;
 pub mod session;
 pub mod sharing;
 pub mod spectrum;
@@ -252,6 +253,11 @@ pub fn run() {
             commands::default_relay,
             commands::remote_send_start,
             commands::remote_receive,
+            commands::remote_send_tracks,
+            commands::new_share_code,
+            commands::pending_remote_sends,
+            commands::resume_remote_send,
+            commands::forget_remote_send,
             commands::transfer_cancel,
             commands::take_moved_tracks,
             commands::device_identity,

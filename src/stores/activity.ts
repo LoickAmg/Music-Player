@@ -99,7 +99,7 @@ export const useActivityStore = defineStore("activity", () => {
 
   const count = computed(() => tasks.value.length);
   /** Il y a quelque chose à montrer dans « Activité » (en cours ou terminé dans la session). */
-  const hasHistory = computed(() => count.value > 0 || share.transfers.length > 0 || fetch.jobs.length > 0);
+  const hasHistory = computed(() => count.value > 0 || share.transfers.length > 0 || fetch.jobs.length > 0 || share.interrupted.length > 0);
 
   // Une seule notification Android pour tout. La mise à jour a la sienne (téléchargée par
   // Android lui-même, même service) : on ne la retire pas pendant qu'elle tourne.

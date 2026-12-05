@@ -318,3 +318,16 @@ export interface LinkPlaylist {
   /** Liste coupée par Spotify (100 premiers morceaux d'une longue playlist). */
   partial?: boolean;
 }
+
+/** Envoi par code interrompu (appli fermée en route), à reprendre avec le même code. */
+export interface SavedSend {
+  id: string;
+  code: string;
+  name: string;
+  /** Prochaine partie à envoyer (0 : rien n'est encore parti). */
+  next: number;
+  parts: number;
+  tracks: number;
+  who: string | null;
+  at: number;
+}

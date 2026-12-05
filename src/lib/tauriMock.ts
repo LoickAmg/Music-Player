@@ -80,6 +80,8 @@ const DEMO_LYRICS: Lyrics = {
   source: "démonstration",
 };
 
+let demoInterrupted = [{ id: "envoi-demo", code: "4821-soleil-guitare", name: "Exutoire", next: 3, parts: 9, tracks: 1295, who: "Biggy03", at: Math.floor(Date.now() / 1000) - 1800 }];
+
 export function installTauriMock() {
   const library: Track[] = [
     ...Array.from({ length: 60 }, (_, i) => makeTrack(i)),
@@ -525,6 +527,17 @@ export function installTauriMock() {
     },
     default_relay: () => "https://music-player-relais.exemple.workers.dev",
     remote_send_start: () => ({ code: "4821-soleil-guitare" }),
+    remote_send_tracks: ({ request }: { request: { code: string } }) => ({ code: request.code }),
+    new_share_code: () => "5307-lune-piano",
+    // Un envoi coupé en route (appli fermée), pour voir « Envois interrompus » dans Activité.
+    pending_remote_sends: () => demoInterrupted,
+    resume_remote_send: (args: { id: string }) => {
+      demoInterrupted = demoInterrupted.filter((s) => s.id !== args.id);
+      return { code: "4821-soleil-guitare" };
+    },
+    forget_remote_send: (args: { id: string }) => {
+      demoInterrupted = demoInterrupted.filter((s) => s.id !== args.id);
+    },
     remote_receive: async () => {
       await new Promise((r) => setTimeout(r, 2000));
       return { name: "Soirée d'été entre amis", kind: "playlist", added_tracks: 12, skipped_tracks: 0, playlist_id: "pl-2", track_ids: [], merged_tracks: 2, duplicate_tracks: 1 };
