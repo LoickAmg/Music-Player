@@ -10,6 +10,7 @@ import { type ChatLine, MAX_PLAYLISTS_AT_ONCE, MAX_TRACKS_AT_ONCE, type ParcelPr
 import { useLibraryStore } from "@/stores/library";
 import { usePlayerStore } from "@/stores/player";
 import { usePlaylistsStore } from "@/stores/playlists";
+import { useShareStore } from "@/stores/share";
 import { useUiStore } from "@/stores/ui";
 import Artwork from "./Artwork.vue";
 import FriendAvatar from "./FriendAvatar.vue";
@@ -22,6 +23,7 @@ const friends = useFriendsStore();
 const library = useLibraryStore();
 const player = usePlayerStore();
 const playlists = usePlaylistsStore();
+const share = useShareStore();
 const ui = useUiStore();
 
 const friend = computed(() => friends.friends.find((f) => f.code === friends.chatWith) ?? null);
@@ -302,6 +304,32 @@ async function receivePlaylist(line: ChatLine) {
     receivingPlaylist.value = null;
   }
 }
+/** Morceaux de la playlist reçue absents d'ici (liste incomplète : on ne sait pas encore). */
+function missingCount(p: Piece): number {
+  if (p.type !== "playlist") return 0;
+  return playlistIncomplete(p) ? Math.max(1, pieceTrackCount(p) - (playlistMatch(p)?.found.length ?? 0)) : (playlistMatch(p)?.missing.length ?? 0);
+}
+const requestOf = (line: ChatLine) => (friend.value ? (friends.soundRequests[`${friend.value.code}:${line.at}`] ?? null) : null);
+const requestBusy = (line: ChatLine) => {
+  const r = requestOf(line);
+  return !!r && (r.state === "demande" || r.state === "attente");
+};
+/** Demande des sons manquants : l'appli du proche les envoie d'elle-même (store « proches »). */
+function requestSounds(line: ChatLine) {
+  if (friend.value) void friends.requestPlaylistSounds(friend.value.code, line.at);
+}
+/** « Réception · partie 2 sur 9 · 42 % » ou l'état de la demande. */
+function requestText(line: ChatLine): string | null {
+  const r = requestOf(line);
+  if (!r) return null;
+  const t = r.transferId ? share.transfers.find((x) => x.id === r.transferId) : null;
+  const p = t?.progress;
+  if (r.state === "attente" && p && p.stage === "reception" && p.total) {
+    const part = p.part && p.parts && p.parts > 1 ? ` · partie ${p.part} sur ${p.parts}` : "";
+    return `Réception des sons${part} · ${Math.round((p.done / p.total) * 100)} % · ${formatBytes(p.done)} sur ${formatBytes(p.total)}`;
+  }
+  return r.text;
+}
 /** « Réception… son 3 · 42 % » pendant la reprise des sons d'une playlist. */
 function playlistProgress(line: ChatLine): string | null {
   if (receivingPlaylist.value !== line.at) return null;
@@ -414,12 +442,27 @@ const liveTrack = computed(() => (live.value ? matcher.value.find({ title: live.
                       <span v-if="receivingPlaylist === r.line.at" class="spinner" aria-hidden="true" />
                       <Icon v-else name="import" :size="16" />
                     </button>
+                    <button
+                      v-else-if="!r.line.mine && friend.pubKey && missingCount(r.line.piece)"
+                      type="button"
+                      class="round accent"
+                      :disabled="requestBusy(r.line)"
+                      :aria-label="requestOf(r.line)?.state === 'erreur' ? 'Redemander les sons' : 'Recevoir la playlist et ses sons'"
+                      :title="`Recevoir la playlist et ses sons (${missingCount(r.line.piece)}${playlistIncomplete(r.line.piece) ? '+' : ''} à recevoir)`"
+                      @click="requestSounds(r.line)"
+                    >
+                      <span v-if="requestBusy(r.line)" class="spinner" aria-hidden="true" />
+                      <Icon v-else :name="requestOf(r.line)?.state === 'erreur' ? 'refresh' : 'import'" :size="16" />
+                    </button>
                     <button v-else-if="!r.line.mine && playlistMatch(r.line.piece)!.found.length" type="button" class="round" aria-label="Créer cette playlist ici" title="Créer cette playlist ici" @click="createPlaylist(r.line.piece, r.line)">
                       <Icon name="plus" :size="16" />
                     </button>
                   </div>
                 </div>
-                <p v-if="!r.line.mine && r.line.piece?.type === 'playlist' && !playlistSounds(r.line.piece) && !playlistMatch(r.line.piece)!.found.length" class="hint">
+                <p v-if="!r.line.mine && r.line.piece?.type === 'playlist' && requestText(r.line)" class="hint" :class="{ error: requestOf(r.line)?.state === 'erreur' }" role="status">
+                  {{ requestText(r.line) }}
+                </p>
+                <p v-if="!r.line.mine && !friend.pubKey && r.line.piece?.type === 'playlist' && !playlistSounds(r.line.piece) && !playlistMatch(r.line.piece)!.found.length" class="hint">
                   Aucun de ces morceaux n'est dans votre bibliothèque, et la liste est arrivée sans les sons.
                 </p>
 
@@ -484,7 +527,7 @@ const liveTrack = computed(() => (live.value ? matcher.value.find({ title: live.
                 piece.type !== "morceau"
                   ? pickedPlaylists.length > 1
                     ? `${piece.nom} et ${pickedPlaylists.length - 1} autre${pickedPlaylists.length > 2 ? "s" : ""} · une par message`
-                    : `${piece.morceaux.length} morceaux${piece.morceaux.length > 300 && !friend.pubKey ? " (300 premiers : proche pas à jour)" : ""}`
+                    : `${piece.morceaux?.length ?? 0} morceaux${(piece.morceaux?.length ?? 0) > 300 && !friend.pubKey ? " (300 premiers : proche pas à jour)" : ""}`
                   : !friend.pubKey
                     ? "Titre seulement (proche pas à jour)"
                     : pieceTracks.length > 1

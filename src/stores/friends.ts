@@ -21,20 +21,41 @@ import { api } from "@/lib/api";
 import { type RateSample, updateRate } from "@/lib/pace";
 import { toBase64 } from "@/lib/sync";
 import { PARCEL_MAX_BYTES, receiveParcel, sendParcel } from "@/lib/parcel";
-import { PIECE_INLINE_TRACKS, decodePlaylist, encodePlaylist, playlistIncomplete } from "@/lib/playlistParcel";
+import { PIECE_INLINE_TRACKS, PIECE_MAX_TRACKS, decodePlaylist, encodePlaylist, playlistIncomplete } from "@/lib/playlistParcel";
+import { LibraryMatcher, matchPlaylist } from "@/lib/spotifyImport";
 import type { Track } from "@/lib/types";
 import { useAppearanceStore } from "./appearance";
+import { useDevicesStore } from "./devices";
 import { useLibraryStore } from "./library";
 import { usePlayerStore } from "./player";
-import { useShareStore } from "./share";
+import { usePlaylistsStore } from "./playlists";
+import { isRunning, useShareStore } from "./share";
+import { useUiStore } from "./ui";
 
 /** Sons envoyés d'un coup au plus (#8) : chacun est déposé sur le relais, gardé 7 jours. */
 export const MAX_TRACKS_AT_ONCE = 50;
 /** Playlists envoyées d'un coup au plus (#9). */
 export const MAX_PLAYLISTS_AT_ONCE = 20;
-/** Sons joints à une playlist envoyée dans la discussion : au-delà, seule la liste part (le
- *  partage par code reste fait pour les très grosses playlists). */
+/** Sons joints à une playlist envoyée dans la discussion (colis gardés 7 jours, reçus même appli
+ *  fermée). Au-delà, la liste part seule et le proche demande les sons qui lui manquent : son
+ *  appli les reçoit par le partage par code (par parties, reprenable). */
 export const MAX_PLAYLIST_SOUNDS = 40;
+/** Une demande de sons vaut tant que le destinataire attend dessus (10 min, côté Rust). */
+const SOUND_REQUEST_TTL = 10 * 60_000;
+/** Morceaux manquants écrits dans la demande elle-même ; au-delà, un colis chiffré à côté. */
+const REQUEST_INLINE_TRACKS = 200;
+
+/** Demande des sons d'une playlist reçue, vue par celui qui la reçoit. */
+export interface SoundRequest {
+  state: "demande" | "attente" | "fini" | "erreur";
+  /** Réception par code en cours (store « share »). */
+  transferId?: string;
+  text: string;
+}
+type PlaylistPiece = Extract<Piece, { type: "playlist" }>;
+type RequestPiece = Extract<Piece, { type: "demande-sons" }>;
+/** Demandes déjà traitées par cet appareil (le journal peut être relu). */
+const answeredRequests = new Set<string>();
 
 // Proches : on s'ajoute par code d'ami (ou depuis la liste des appareils du même Wi-Fi, ou
 // de sa ville sur option) ; l'ajout n'aboutit que si l'autre accepte. Chacun voit alors ce
@@ -183,6 +204,9 @@ export const useFriendsStore = defineStore("friends", {
     parcels: {} as Record<string, ParcelProgress>,
     /** Envoi de plusieurs sons en cours, par proche : combien sont partis sur combien. */
     batches: {} as Record<string, { done: number; total: number; kind: "son" | "playlist" }>,
+    /** Demandes de sons (« code du proche:instant du message ») : tenues ici, pas dans la
+     *  discussion ouverte, pour continuer quand on la ferme ou change d'écran. */
+    soundRequests: {} as Record<string, SoundRequest>,
     /** Sons choisis ailleurs (barre de sélection) pour une discussion : joints à son ouverture. */
     outbox: null as { code: string; trackIds: string[] } | null,
   }),
@@ -533,6 +557,11 @@ export const useFriendsStore = defineStore("friends", {
       if (!this.isFriend(w.de)) return;
       if (w.id && (this.conversations[w.de] ?? []).some((l) => l.id === w.id)) return;
       const { texte, piece } = w.chiffre ? await this.readSealed(await this.peerKey(w.de), w.chiffre) : w;
+      // Demande de sons : jamais affichée, l'appli y répond d'elle-même.
+      if (piece?.type === "demande-sons") {
+        if (w.chiffre) await this.answerSoundRequest(w.de, piece, w.at);
+        return;
+      }
       this.addLine(w.de, { id: w.id, mine: false, texte, piece, at: w.at });
       if (this.chatWith !== w.de) this.unread = { ...this.unread, [w.de]: (this.unread[w.de] ?? 0) + 1 };
       this.saveWords();
@@ -570,6 +599,12 @@ export const useFriendsStore = defineStore("friends", {
       if (!friend) return false;
       const ok = await this.run(async () => {
         const { base, code: me, secret } = this.need();
+        // Playlist : l'appareil qui l'envoie (c'est lui qui répondra à une demande de sons).
+        if (piece?.type === "playlist" && !piece.appareil) {
+          const devices = useDevicesStore();
+          await devices.init();
+          if (devices.myId) piece = { ...piece, appareil: devices.myId };
+        }
         const words = { texte: texte.trim(), piece };
         // Proche à jour : ni le relais ni personne d'autre ne peut lire le message.
         const peer = await this.peerKey(code);
@@ -714,11 +749,9 @@ export const useFriendsStore = defineStore("friends", {
         return ok;
       }
       if (trackIds.length > MAX_PLAYLIST_SOUNDS || trackIds.length !== piece.morceaux.length) {
-        const ok = await this.sendPlaylist(code, texte, piece);
-        if (ok && !this.error && trackIds.length > MAX_PLAYLIST_SOUNDS) {
-          this.error = `Plus de ${MAX_PLAYLIST_SOUNDS} morceaux : seule la liste est envoyée. Pour les sons, utilisez « Partager » (par code).`;
-        }
-        return ok;
+        // La liste part ; le proche demande les sons qui lui manquent (« Recevoir les sons ») et
+        // cette appli les lui envoie d'elle-même, par parties.
+        return this.sendPlaylist(code, texte, piece);
       }
       const who = { base: this.base, de: this.me.code, secret: this.me.secret };
       const key = `out:${code}`;
@@ -756,6 +789,142 @@ export const useFriendsStore = defineStore("friends", {
         if (failed) this.error = `${failed} son${failed > 1 ? "s" : ""} sur ${trackIds.length} n'${failed > 1 ? "ont" : "a"} pas pu être joint${failed > 1 ? "s" : ""} : leur titre reste dans la liste.`;
       }
       return ok;
+    },
+    /** Mot de service chiffré (demande de sons) : ni affiché ni noté dans la discussion. */
+    async sendControl(code: string, piece: Piece): Promise<void> {
+      const friend = this.friends.find((f) => f.code === code);
+      if (!friend) throw new Error("Proche introuvable.");
+      const { base, code: me, secret } = this.need();
+      const peer = await this.peerKey(code);
+      if (!peer) throw new Error(`${friend.name} doit mettre Music Player à jour.`);
+      const chiffre = await sealWord(await conversationKey(secret, peer), { texte: "", piece });
+      await relay.word(base, code, { de: me, token: friend.readToken, texte: "", piece: null, chiffre });
+    },
+    setSoundRequest(key: string, request: SoundRequest) {
+      this.soundRequests = { ...this.soundRequests, [key]: request };
+    },
+    /**
+     * Reçoit vraiment une playlist arrivée sans ses sons (retour du 05/12 : seuls les morceaux
+     * déjà présents des deux côtés étaient repris). Cet appareil choisit un code, demande au
+     * proche les morceaux qui lui manquent et attend dessus ; l'appli du proche les envoie
+     * d'elle-même par le partage par code (par parties, suivi dans Activité, reprenable). Une
+     * fois là, la playlist est créée dans l'ordre d'origine, avec tous ses morceaux.
+     */
+    async requestPlaylistSounds(code: string, at: number): Promise<void> {
+      const key = `${code}:${at}`;
+      const current = this.soundRequests[key];
+      if (current && current.state !== "fini" && current.state !== "erreur") return;
+      const line = (this.conversations[code] ?? []).find((l) => l.at === at && !l.mine);
+      const friend = this.friends.find((f) => f.code === code);
+      if (!line || line.piece?.type !== "playlist" || !friend || !this.me || !this.base) return;
+      this.setSoundRequest(key, { state: "demande", text: "Préparation de la demande…" });
+      try {
+        if (playlistIncomplete(line.piece) && !(await this.receivePlaylist(code, at))) throw new Error("la liste complète n'a pas pu être reprise");
+        const piece = line.piece as PlaylistPiece;
+        const library = useLibraryStore();
+        const matcher = new LibraryMatcher(library.tracks);
+        const missing = piece.morceaux
+          .filter((m) => !matcher.find({ title: m.titre, artist: m.artiste, album: m.album }))
+          .map((m) => ({ titre: m.titre, artiste: m.artiste, album: m.album }));
+        if (missing.length) {
+          const shareCode = await api.newShareCode();
+          const request: RequestPiece = { type: "demande-sons", nom: piece.nom, code: shareCode, total: missing.length, appareil: piece.appareil };
+          if (missing.length <= REQUEST_INLINE_TRACKS) request.morceaux = missing;
+          else {
+            const raw = encodePlaylist(missing);
+            const who = { base: this.base, de: this.me.code, secret: this.me.secret };
+            request.colis = await sendParcel(who, raw.length, async (offset, len) => toBase64(raw.subarray(offset, offset + len)), () => {});
+          }
+          // On attend sur le code avant de prévenir le proche : son envoi trouve la salle prête.
+          const share = useShareStore();
+          const t = share.receiveRemoteTracked(shareCode, piece.nom, { who: friend.name, via: "discussion" }, true);
+          await this.sendControl(code, request);
+          this.setSoundRequest(key, {
+            state: "attente",
+            transferId: t.id,
+            text: `${missing.length} son${missing.length > 1 ? "s" : ""} demandé${missing.length > 1 ? "s" : ""} à ${friend.name} : son appli les envoie dès qu'elle est ouverte.`,
+          });
+          await new Promise<void>((resolve) => {
+            const stop = setInterval(() => {
+              const now = share.byId(t.id) ?? t;
+              if (!isRunning(now)) {
+                clearInterval(stop);
+                resolve();
+              }
+            }, 500);
+          });
+          const done = share.byId(t.id) ?? t;
+          if (!done.result) {
+            const why = done.progress.message ?? "";
+            throw new Error(
+              /attente|délai|expir|personne|répond/i.test(why) || !why
+                ? `${friend.name} n'a pas répondu : son appli doit être ouverte, à jour (0.18 ou plus). Réessayez quand c'est le cas.`
+                : why,
+            );
+          }
+          await library.refresh();
+          // La réception a créé une playlist avec les seuls sons reçus : remplacée par la complète.
+          if (done.result.playlist_id) await usePlaylistsStore().remove(done.result.playlist_id);
+        }
+        const made = await this.createReceivedPlaylist(piece);
+        this.setSoundRequest(key, { state: "fini", text: made });
+        useUiStore().notify(made);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        this.setSoundRequest(key, { state: "erreur", text: message.startsWith(friend.name) ? message : `Sons non reçus : ${message}` });
+      }
+    },
+    /** Playlist reçue créée ici, dans l'ordre d'origine, avec les morceaux de la bibliothèque. */
+    async createReceivedPlaylist(piece: PlaylistPiece): Promise<string> {
+      const m = matchPlaylist(new LibraryMatcher(useLibraryStore().tracks), {
+        name: piece.nom,
+        tracks: piece.morceaux.map((x) => ({ title: x.titre, artist: x.artiste, album: x.album })),
+      });
+      const playlists = usePlaylistsStore();
+      const id = await playlists.create(piece.nom);
+      if (!id) throw new Error(playlists.error ?? "playlist non créée");
+      await playlists.addTracks(id, m.found.map((t) => t.id));
+      const missing = m.missing.length ? ` · ${m.missing.length} introuvable${m.missing.length > 1 ? "s" : ""}` : "";
+      return `Playlist « ${piece.nom} » créée : ${m.found.length} morceau${m.found.length > 1 ? "x" : ""}${missing}.`;
+    },
+    /**
+     * Le proche demande les sons d'une playlist envoyée d'ici : ils partent d'eux-mêmes par le
+     * partage par code, sur le code qu'il attend déjà. Seul l'appareil qui a envoyé la playlist
+     * répond (les autres appareils du même profil lisent aussi la demande).
+     */
+    async answerSoundRequest(from: string, request: RequestPiece, at: number): Promise<void> {
+      if (Date.now() - at > SOUND_REQUEST_TTL) return;
+      if (typeof request.code !== "string" || request.code.length > 80 || answeredRequests.has(request.code)) return;
+      const devices = useDevicesStore();
+      await devices.init();
+      if (request.appareil && request.appareil !== devices.myId) return;
+      answeredRequests.add(request.code);
+      const friend = this.friends.find((f) => f.code === from);
+      const nom = String(request.nom ?? "").slice(0, 200) || "Playlist";
+      try {
+        let wanted = Array.isArray(request.morceaux) ? request.morceaux.slice(0, PIECE_MAX_TRACKS) : [];
+        if (!wanted.length && request.colis && this.base) {
+          const chunks: string[] = [];
+          await receiveParcel(this.base, request.colis, async (data) => void chunks.push(data), () => {});
+          wanted = decodePlaylist(chunks);
+        }
+        const matcher = new LibraryMatcher(useLibraryStore().tracks);
+        const ids = [
+          ...new Set(
+            wanted
+              .map((m) => matcher.find({ title: String(m.titre ?? ""), artist: String(m.artiste ?? ""), album: String(m.album ?? "") })?.id)
+              .filter((id): id is string => !!id),
+          ),
+        ];
+        if (!ids.length) {
+          await this.sendWord(from, `Je n'ai plus les sons de « ${nom} » sur cet appareil.`, null);
+          return;
+        }
+        alert("messages", friend?.name ?? "Un proche", `Envoi des sons de « ${nom} » (${ids.length})`, { silentInApp: false });
+        await useShareStore().sendRequestedTracks({ trackIds: ids, name: nom, code: request.code, who: friend?.name ?? null });
+      } catch {
+        answeredRequests.delete(request.code);
+      }
     },
     /**
      * Reprend les sons d'une playlist reçue avec ses fichiers : chacun est téléchargé et rangé dans

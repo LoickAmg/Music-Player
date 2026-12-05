@@ -44,7 +44,7 @@ const discussions = computed(() =>
     .map((friend) => {
       const lines = friends.conversations[friend.code] ?? [];
       const last = lines[lines.length - 1] ?? null;
-      const what = !last ? "Aucun message pour l'instant" : last.texte || (last.piece?.type === "playlist" ? `Playlist : ${last.piece.nom}` : last.piece ? `Morceau : ${last.piece.titre}` : "");
+      const what = !last ? "Aucun message pour l'instant" : last.texte || (last.piece?.type === "playlist" ? `Playlist : ${last.piece.nom}` : last.piece?.type === "morceau" ? `Morceau : ${last.piece.titre}` : "");
       return { friend, last, preview: last?.mine ? `Vous : ${what}` : what };
     })
     .sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0) || a.friend.name.localeCompare(b.friend.name, "fr")),

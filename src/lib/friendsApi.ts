@@ -74,6 +74,23 @@ export type Piece =
       /** Au-delà de 300 (#10) : nombre total, et liste complète dans un colis chiffré. */
       total?: number;
       colis?: ParcelRef | null;
+      /** Appareil qui a envoyé la playlist : c'est lui qui répond à une demande de sons. */
+      appareil?: string;
+    }
+  | {
+      /**
+       * Demande des sons d'une playlist reçue (retour du 05/12 : « ça n'envoie pas vraiment »).
+       * Jamais affichée : l'appli de l'expéditeur envoie d'elle-même les morceaux demandés par
+       * le partage par code (\`code\`, choisi par le destinataire qui attend déjà dessus). Les
+       * morceaux manquants sont dans \`morceaux\`, ou dans un colis chiffré s'ils sont nombreux.
+       */
+      type: "demande-sons";
+      nom: string;
+      code: string;
+      total: number;
+      appareil?: string;
+      morceaux?: { titre: string; artiste: string; album: string }[];
+      colis?: ParcelRef | null;
     };
 
 /** Mot reçu d'un proche (messagerie). */
