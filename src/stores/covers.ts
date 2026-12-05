@@ -1,6 +1,5 @@
 import { defineStore } from "pinia";
 import { api, onCoverBackfillProgress } from "@/lib/api";
-import { backgroundTask } from "@/lib/androidMedia";
 import { useUiStore } from "./ui";
 
 export interface CoverProgress {
@@ -16,7 +15,7 @@ let listening = false;
  * quittant les Réglages puis en revenant, l'avancement avait disparu et un nouvel appui disait
  * « déjà en cours » sans plus rien montrer). L'état vit ici, l'avancement arrive par
  * l'événement de Rust même si la page qui a lancé la recherche n'est plus affichée, et la
- * notification Android garde la recherche en vie quand on quitte l'appli.
+ * notification Android (store « activité ») garde la recherche en vie quand on quitte l'appli.
  */
 export const useCoversStore = defineStore("covers", {
   state: () => ({
@@ -34,20 +33,12 @@ export const useCoversStore = defineStore("covers", {
       this.progress = p;
       // Recherche lancée avant que la page soit rechargée : elle reste suivie.
       this.running = p.done < p.total;
-      this.notice();
-    },
-    notice() {
-      const p = this.progress;
-      if (!this.running) return backgroundTask("pochettes", null);
-      const text = p && p.total ? `${p.done} sur ${p.total} · ${p.found} trouvée${p.found > 1 ? "s" : ""}` : "Préparation…";
-      backgroundTask("pochettes", { title: "Recherche de pochettes", text, percent: p && p.total ? Math.round((p.done / p.total) * 100) : -1 });
     },
     async start(ids: string[]) {
       if (this.running || !ids.length) return;
       const ui = useUiStore();
       this.running = true;
       this.progress = null;
-      this.notice();
       let alreadyRunning = false;
       try {
         // La bibliothèque se met à jour toute seule (événement « library-updated », App.vue).
@@ -65,7 +56,6 @@ export const useCoversStore = defineStore("covers", {
       } finally {
         if (!alreadyRunning) {
           this.running = false;
-          this.notice();
         }
       }
     },

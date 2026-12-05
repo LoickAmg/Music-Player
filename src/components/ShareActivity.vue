@@ -59,7 +59,7 @@ function openResult(t: Transfer) {
 
 /** Transferts montrés en bas de l'écran : ceux qui ne sont pas dans une fenêtre ouverte. */
 const floating = computed(() =>
-  share.sharing || share.receiving ? [] : share.transfers.filter((t) => t.progress.stage !== "fini" || t.direction === "reception").slice(0, 3),
+  share.sharing || share.receiving || ui.route.name === "activity" ? [] : share.transfers.filter((t) => t.progress.stage !== "fini" || t.direction === "reception").slice(0, 3),
 );
 
 // Réception terminée (voisin) : playlists à jour.

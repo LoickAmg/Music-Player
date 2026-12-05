@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useNow } from "@/lib/clock";
 import { formatDuration } from "@/lib/format";
+import { useActivityStore } from "@/stores/activity";
 import { usePlayerStore } from "@/stores/player";
 import { useAppearanceStore } from "@/stores/appearance";
 import { useUiStore } from "@/stores/ui";
@@ -14,6 +15,7 @@ import SkipButton from "./SkipButton.vue";
 const player = usePlayerStore();
 const ui = useUiStore();
 const appearance = useAppearanceStore();
+const activity = useActivityStore();
 const now = useNow();
 
 const track = computed(() => player.currentTrack);
@@ -125,6 +127,18 @@ function toggleMute() {
       <button type="button" class="icon-btn" :class="{ on: ui.panel === 'lyrics' }" title="Paroles" aria-label="Paroles" :aria-pressed="ui.panel === 'lyrics'" @click="ui.togglePanel('lyrics')">
         <Icon name="lyrics" :size="18" />
       </button>
+      <button
+        v-if="activity.hasHistory"
+        type="button"
+        class="icon-btn activity"
+        :class="{ on: ui.route.name === 'activity', busy: activity.count > 0 }"
+        :title="activity.count ? `Activité : ${activity.count} en cours` : 'Activité'"
+        :aria-label="activity.count ? `Activité : ${activity.count} en cours` : 'Activité'"
+        @click="ui.go({ name: 'activity' })"
+      >
+        <Icon name="activity" :size="18" />
+        <span v-if="activity.count" class="count" aria-hidden="true">{{ activity.count }}</span>
+      </button>
       <button type="button" class="icon-btn" :class="{ on: ui.panel === 'queue' }" title="À suivre" aria-label="À suivre" :aria-pressed="ui.panel === 'queue'" @click="ui.togglePanel('queue')">
         <Icon name="queue" :size="18" />
       </button>
@@ -133,6 +147,27 @@ function toggleMute() {
 </template>
 
 <style scoped>
+.activity {
+  position: relative;
+}
+.activity.busy {
+  color: var(--accent);
+}
+.activity .count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
 .player-bar {
   display: grid;
   grid-template-columns: 1fr minmax(380px, 560px) 1fr;

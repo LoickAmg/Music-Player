@@ -23,7 +23,8 @@ export type Route =
   | { name: "profile" }
   | { name: "devices" }
   | { name: "shared" }
-  | { name: "stats" };
+  | { name: "stats" }
+  | { name: "activity" };
 
 export type SidePanel = "lyrics" | "queue" | null;
 

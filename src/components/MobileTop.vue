@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useActivityStore } from "@/stores/activity";
 import { useAppearanceStore } from "@/stores/appearance";
 import { useUiStore } from "@/stores/ui";
 import Icon from "./Icon.vue";
@@ -7,6 +8,7 @@ import Icon from "./Icon.vue";
 // choisie) en haut de l'écran.
 const ui = useUiStore();
 const appearance = useAppearanceStore();
+const activity = useActivityStore();
 </script>
 
 <template>
@@ -27,6 +29,10 @@ const appearance = useAppearanceStore();
         @keydown.enter="ui.reopenSearch()"
       />
     </label>
+    <button v-if="activity.hasHistory" type="button" class="top-btn activity" :class="{ on: ui.route.name === 'activity', busy: activity.count > 0 }" :aria-label="activity.count ? `Activité : ${activity.count} en cours` : 'Activité'" @click="ui.go({ name: 'activity' })">
+      <Icon name="activity" :size="21" />
+      <span v-if="activity.count" class="count" aria-hidden="true">{{ activity.count }}</span>
+    </button>
     <button type="button" class="top-btn" :aria-label="appearance.light ? 'Passer en mode sombre' : 'Passer en mode clair'" @click="appearance.toggleScheme()">
       <Icon :name="appearance.light ? 'moon' : 'sun'" :size="20" />
     </button>
@@ -41,6 +47,28 @@ const appearance = useAppearanceStore();
 </template>
 
 <style scoped>
+.activity {
+  position: relative;
+}
+/* Tâche en cours : l'icône respire et porte le nombre de tâches. */
+.activity.busy {
+  color: var(--accent);
+}
+.activity .count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
 .mobile-top {
   position: sticky;
   top: 0;

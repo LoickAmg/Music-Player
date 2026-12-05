@@ -18,6 +18,7 @@ import { useLibraryStore } from "@/stores/library";
 import { useLyricsStore } from "@/stores/lyrics";
 import { usePlayerStore } from "@/stores/player";
 import { usePlaylistsStore } from "@/stores/playlists";
+import { useActivityStore } from "@/stores/activity";
 import { useCoversStore } from "@/stores/covers";
 import { useShareStore } from "@/stores/share";
 import { useUiStore } from "@/stores/ui";
@@ -75,6 +76,7 @@ const AvisView = defineAsyncComponent(() => import("@/views/AvisView.vue"));
 const SettingsView = defineAsyncComponent(() => import("@/views/SettingsView.vue"));
 const AppearanceView = defineAsyncComponent(() => import("@/views/AppearanceView.vue"));
 const StatsView = defineAsyncComponent(() => import("@/views/StatsView.vue"));
+const ActivityView = defineAsyncComponent(() => import("@/views/ActivityView.vue"));
 const Baladeur = defineAsyncComponent(() => import("@/components/Baladeur.vue"));
 
 const library = useLibraryStore();
@@ -383,6 +385,8 @@ onMounted(async () => {
   void share.init(deviceName.value);
   // Recherche de pochettes suivie partout dans l'appli (pas seulement dans les Réglages).
   void useCoversStore().listen();
+  // Suivi de toutes les tâches (vue « Activité », notification Android qui les garde en vie).
+  useActivityStore();
   // Proches : statut des amis et de ce que j'écoute (si activé).
   friends.start();
   // Appareils liés : synchronisation quelques secondes après l'ouverture, puis régulièrement.
@@ -523,6 +527,7 @@ onBeforeUnmount(() => {
               <DevicesView v-else-if="ui.route.name === 'devices'" />
               <SharedView v-else-if="ui.route.name === 'shared'" />
               <StatsView v-else-if="ui.route.name === 'stats'" />
+              <ActivityView v-else-if="ui.route.name === 'activity'" />
               <PlaylistsView v-else-if="ui.route.name === 'playlists'" />
             </div>
           </Transition>

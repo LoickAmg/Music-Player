@@ -1,7 +1,6 @@
 import { defineStore } from "pinia";
 import { api } from "@/lib/api";
 import { alert } from "@/lib/alerts";
-import { backgroundTask } from "@/lib/androidMedia";
 import { updateRate } from "@/lib/pace";
 import { taskbarProgress } from "@/lib/taskbar";
 import { useDevicesStore } from "./devices";
@@ -237,11 +236,11 @@ export const useShareStore = defineStore("share", {
       this.noteShared(t.trackIds, "envoye", t.meta);
       t.trackIds = undefined;
     },
-    /** Android : notification du partage en cours (garde l'appli en vie en arrière-plan). */
+    /** Barre des tâches de l'ordinateur ; la notification Android est tenue par le store
+     *  « activité », qui regroupe toutes les tâches en cours. */
     syncBackground() {
       const running = this.transfers.filter(isRunning);
       if (!running.length) {
-        backgroundTask("partage", null);
         taskbarProgress(null);
         return;
       }
@@ -250,10 +249,6 @@ export const useShareStore = defineStore("share", {
       const percent =
         p.total > 0 && (p.stage === "envoi" || p.stage === "reception") ? Math.round((p.done / p.total) * 100) : -1;
       taskbarProgress(percent);
-      const part = p.part && p.parts ? ` · partie ${p.part} sur ${p.parts}` : "";
-      const what = `${t.direction === "envoi" ? "Envoi" : "Réception"} de « ${t.label || "partage"} »${part}`;
-      const text = p.stage === "reprise" ? `${what} : reprise après une coupure…` : what;
-      backgroundTask("partage", { title: "Partage en cours", text, percent });
     },
     dismiss(id: string) {
       this.transfers = this.transfers.filter((t) => t.id !== id);
