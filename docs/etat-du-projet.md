@@ -1,12 +1,12 @@
 # État du projet
 
-Mis à jour le **5 décembre 2026** : **0.18.0** publiée (notifications poussées, Activité,
-envois reprenables, sons des playlists reçues en discussion), rien en cours. À tenir à jour à chaque version : ce qui vient de sortir, ce qui
+Mis à jour le **5 décembre 2026** : **0.18.1** publiée (pochettes : plus de pochette de compilation
+prise par erreur, « Rechercher une autre pochette »), rien en cours. À tenir à jour à chaque version : ce qui vient de sortir, ce qui
 reste, ce qui n'a pas été vérifié.
 
 ## En cours : à reprendre en premier
 
-Rien en cours. **0.18.0 publiée le 05/12** ; `main` à jour avec GitHub, aucune branche locale en
+Rien en cours. **0.18.1 publiée le 05/12** ; `main` à jour avec GitHub, aucune branche locale en
 attente. Notifications poussées : projet Firebase `music-player-cfb44` (propriétaire), secrets
 `GOOGLE_SERVICES_JSON` (GitHub) et `FCM_SERVICE_ACCOUNT` (relais) posés, relais déployé le 05/12 ;
 essai réel réussi sur l'émulateur (appli fermée, notification en 3 s), pas encore sur le Pixel.
@@ -59,6 +59,7 @@ Repères du lot (cadré avec lui le 26/11) :
 
 | Version | Date | Contenu principal |
 | --- | --- | --- |
+| 0.18.1 | 05/12/2026 | Pochettes : avec une vraie étiquette d'album, seul le même album (ou le single du même titre) est accepté, jamais une compilation (`album_fits`) ; pochette d'un frère reprise seulement si au moins 2 morceaux de l'album la partagent ; commande `refetch_cover` (« Rechercher une autre pochette » dans le menu d'un morceau, ancienne pochette remise en cas d'échec, image rafraîchie par `coverEpoch`). Cas réel : « Signaler » prenait « French Heat Hits » |
 | 0.18.0 | 05/12/2026 | Notifications poussées Android (FCM, `PushService.kt` ; le relais envoie un message de données, l'appli relit le journal : une notification, pas de doublon) ; vue Activité (toutes les tâches, pastille, une notification Android « en cours ») ; envoi par code par parties pour toute playlist, état gardé après chaque partie (`sending.rs`), reprise avec le même code ; playlist reçue en discussion : le destinataire demande les sons manquants (mot chiffré « demande-sons »), l'appli de l'expéditeur les envoie par code ; recherche de pochettes suivie hors des Réglages, repli sur l'album ; en-tête Playlists rangé |
 | 0.17.0 | 04/12/2026 | Pochettes officielles des albums (iTunes puis Deezer, `artwork.rs`), cherchées en arrière-plan après chaque téléchargement et par « Retrouver les pochettes » ; vignette YouTube en secours ; fichier non modifiable (Android) → pochette gardée dans le dossier `covers` de l'appli ; playlist envoyée avec ses sons dans la discussion (40 au plus) ; essai « titre et artiste inversés » seulement après « aucun résultat » ; #31 de Jimo0x fusionnée |
 | 0.16.3 | 04/12/2026 | Touche retour d'Android ferme la discussion ; toute la ligne d'un proche ouvre la discussion ; barre de défilement masquée sur écran tactile |

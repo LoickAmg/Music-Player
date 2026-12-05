@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.18.1",
+    "date": "2026-12-05",
+    "items": [
+      "Pochettes : un morceau ne prend plus la pochette d'une compilation ni celle d'un autre son du même album par erreur.",
+      "Pochettes : une pochette fausse ? Ouvrez le menu du morceau et touchez « Rechercher une autre pochette » : la bonne image la remplace aussitôt."
+    ]
+  },
+  {
     "version": "0.18.0",
     "date": "2026-12-05",
     "items": [
