@@ -154,6 +154,50 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "sans détail".to_string())
 }
 
+/// « Rechercher une autre pochette » (menu d'un morceau) : la pochette en place est mise de
+/// côté et une nouvelle est cherchée avec les règles d'aujourd'hui (même album, jamais une
+/// compilation ; voir `artwork::album_art`), sans reprendre celle d'un morceau voisin. Rien de
+/// trouvé : l'ancienne est remise et l'erreur dit pourquoi. Retour du 05/12 : quelques morceaux
+/// avaient reçu une image qui n'était pas la leur. Renvoie le morceau relu.
+#[tauri::command(async)]
+pub fn refetch_cover(app: AppHandle, track_id: String) -> Result<Track, String> {
+    let state = app.state::<AppState>();
+    let track = state.library.locked().iter().find(|t| t.id == track_id).cloned().ok_or("Morceau introuvable dans la bibliothèque.")?;
+    let covers = state.covers_dir();
+    // Pochette gardée par l'appli (ou extraite du fichier) : de côté, pour la remettre si rien
+    // n'est trouvé ; retirée sinon, elle masquerait la nouvelle.
+    let kept: Vec<(PathBuf, Vec<u8>)> = ["jpg", "png", "webp"]
+        .iter()
+        .map(|ext| covers.join(format!("{}.{ext}", track.id)))
+        .filter_map(|path| std::fs::read(&path).ok().map(|data| (path, data)))
+        .collect();
+    for (path, _) in &kept {
+        let _ = std::fs::remove_file(path);
+    }
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| library::backfill_cover(&track, &covers)))
+        .unwrap_or_else(|payload| Err(format!("erreur interne ({})", panic_message(payload.as_ref()))));
+    if let Err(error) = outcome {
+        for (path, data) in &kept {
+            let _ = std::fs::write(path, data);
+        }
+        return Err(format!("Aucune autre pochette trouvée pour « {} » : {error}", track.title));
+    }
+    let mut fresh = library::read_track(Path::new(&track.path)).ok_or("Morceau illisible après la mise à jour de la pochette.")?;
+    fresh.has_cover = fresh.has_cover || library::has_kept_cover(&covers, &fresh.id);
+    let tracks = {
+        let mut library = state.library.locked();
+        if let Some(t) = library.iter_mut().find(|t| t.path == fresh.path) {
+            *t = fresh.clone();
+        }
+        library.clone()
+    };
+    if let Some(root) = state.library_root.locked().clone() {
+        let _ = library::save_cache(&state.library_cache_path(), &root, &tracks);
+    }
+    let _ = app.emit("library-updated", &tracks);
+    Ok(fresh)
+}
+
 /// Recherche une pochette pour les morceaux qui n'en ont pas, parmi ceux que l'interface
 /// désigne par leur identifiant (jamais toute la bibliothèque : les notes vocales et
 /// enregistrements, entre autres, n'ont rien à y faire). Même recherche que la page Télécharger

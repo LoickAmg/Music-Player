@@ -6,6 +6,8 @@ import { usePlaylistsStore } from "@/stores/playlists";
 import { useShareStore } from "@/stores/share";
 import { useUiStore } from "@/stores/ui";
 import { usePlayerStore } from "@/stores/player";
+import { api } from "@/lib/api";
+import { forgetCover } from "@/lib/covers";
 
 const ui = useUiStore();
 const library = useLibraryStore();
@@ -98,6 +100,22 @@ function reclassify() {
   library.setKind([id], toMusic ? "musique" : "vocal");
   ui.notify(toMusic ? `« ${title} » rangé avec la musique` : `« ${title} » rangé dans les vocaux`);
 }
+/** Mauvaise image (compilation, autre album…) ou aucune : nouvelle recherche en ligne. Le
+ *  menu se ferme tout de suite ; la recherche continue et prévient à la fin. */
+async function refetchCover() {
+  if (!track.value) return;
+  const { id, title } = track.value;
+  close();
+  ui.notify(`Recherche d'une pochette pour « ${title} »…`);
+  try {
+    // La bibliothèque relue arrive aussi par l'événement « library-updated ».
+    await api.refetchCover(id);
+    forgetCover(id);
+    ui.notify(`Nouvelle pochette pour « ${title} ».`);
+  } catch (e) {
+    ui.notify(String(e).replace(/^Error: /, ""));
+  }
+}
 function share() {
   if (!track.value) return;
   const { id, title } = track.value;
@@ -149,6 +167,7 @@ function share() {
       </button>
       <hr />
       <button type="button" role="menuitem" @click="share">Partager ce morceau</button>
+      <button type="button" role="menuitem" @click="refetchCover">{{ track.has_cover ? "Rechercher une autre pochette" : "Rechercher une pochette" }}</button>
       <button v-if="library.separateVoices" type="button" role="menuitem" @click="reclassify">
         {{ isVoice ? "C'est de la musique" : "Ranger dans les vocaux" }}
       </button>

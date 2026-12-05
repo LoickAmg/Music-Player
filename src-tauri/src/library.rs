@@ -769,6 +769,11 @@ pub fn album_key(track: &Track) -> Option<(String, String)> {
 /// d'une autre appli refusait l'écriture (« failed to write to file », retour du 05/12).
 pub fn store_cover(track: &Track, data: &[u8], cache_dir: &Path) -> Result<(), String> {
     if embed_cover(Path::new(&track.path), data).is_ok() {
+        // Copie extraite (ou gardée) d'une ancienne pochette : lue avant le fichier, elle
+        // masquerait la nouvelle.
+        for ext in ["jpg", "png", "webp"] {
+            let _ = std::fs::remove_file(cache_dir.join(format!("{}.{ext}", track.id)));
+        }
         return Ok(());
     }
     std::fs::create_dir_all(cache_dir).map_err(|error| error.to_string())?;
@@ -994,6 +999,26 @@ mod video_title_tests {
 mod tests {
     use crate::state::Locked;
     use super::*;
+
+    /// Réseau, sur une copie : `MP_FICHIER` (morceau à l'image fausse), `MP_POCHETTE` (où écrire
+    /// la nouvelle pochette pour la regarder). Même chemin que « Rechercher une autre pochette ».
+    #[test]
+    #[ignore]
+    fn vraie_nouvelle_pochette() {
+        let Ok(source) = std::env::var("MP_FICHIER") else { return };
+        let dir = tempfile::tempdir().unwrap();
+        let copy = dir.path().join(Path::new(&source).file_name().unwrap());
+        fs::copy(&source, &copy).unwrap();
+        let track = read_track(&copy).expect("morceau lisible");
+        let before = fs::read(cover_file(&copy, &track.id, &dir.path().join("avant")).expect("image avant")).unwrap();
+        let covers = dir.path().join("covers");
+        backfill_cover(&track, &covers).expect("pochette trouvée");
+        let after = fs::read(cover_file(&copy, &track.id, &covers).expect("image après")).unwrap();
+        assert_ne!(before, after, "la même image est revenue");
+        if let Ok(out) = std::env::var("MP_POCHETTE") {
+            fs::write(out, &after).unwrap();
+        }
+    }
 
     #[test]
     fn la_pochette_d_un_album_n_est_reprise_que_si_deux_morceaux_la_partagent() {

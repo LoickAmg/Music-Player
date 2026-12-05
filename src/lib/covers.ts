@@ -4,10 +4,23 @@
 // quand une grille de centaines d'albums défile.
 
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { ref } from "vue";
 import { api } from "./api";
 import type { Track } from "./types";
 
 const cache = new Map<string, Promise<string | null>>();
+/** Pochettes changées pendant la session : adresse rendue unique (sinon l'ancienne image, déjà
+ *  en cache dans la vue web sous la même adresse, resterait affichée). */
+const changed = new Map<string, number>();
+/** Monte quand une pochette change : les images affichées se rechargent. */
+export const coverEpoch = ref(0);
+
+/** La pochette de ce morceau vient de changer : relue partout où elle s'affiche. */
+export function forgetCover(trackId: string) {
+  cache.delete(trackId);
+  changed.set(trackId, Date.now());
+  coverEpoch.value++;
+}
 const MAX_PARALLEL = 6;
 let running = 0;
 const waiting: (() => void)[] = [];
@@ -30,7 +43,10 @@ export function coverUrl(track: Track | null): Promise<string | null> {
     pending = slot(async () => {
       try {
         const file = await api.getCover(track.path, track.id);
-        return file ? convertFileSrc(file) : null;
+        if (!file) return null;
+        const url = convertFileSrc(file);
+        const stamp = changed.get(track.id);
+        return stamp ? `${url}${url.includes("?") ? "&" : "?"}v=${stamp}` : url;
       } catch {
         return null;
       }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { coverUrl } from "@/lib/covers";
+import { coverEpoch, coverUrl } from "@/lib/covers";
 import { hueFor } from "@/lib/format";
 import type { Track } from "@/lib/types";
 import Icon from "./Icon.vue";
@@ -50,6 +50,10 @@ watch(
   () => props.track?.id,
   () => observe(),
 );
+// Pochette changée (« Rechercher une autre pochette ») : relue, l'adresse en cache a changé.
+watch(coverEpoch, () => {
+  if (src.value || props.track?.has_cover) void load();
+});
 
 const fallback = computed(() => {
   const hue = hueFor(props.label || props.track?.album || props.track?.title || "?");

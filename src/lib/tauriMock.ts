@@ -208,6 +208,10 @@ export function installTauriMock() {
     },
     get_library: () => library,
     get_cover: ({ trackId }) => demoCover(Number(String(trackId).replace("mock-", "")) || 0),
+    refetch_cover: async ({ trackId }) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      return library.find((t) => t.id === trackId);
+    },
     // « mock-1 » : texte seul (comme lyrics.ovh), qu'une passe d'amélioration remplace par une
     // version synchronisée au bout de quelques secondes. « mock-2 » : texte seul introuvable en
     // version synchronisée, pour essayer la synchronisation automatique.

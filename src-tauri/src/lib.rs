@@ -159,6 +159,7 @@ pub fn run() {
             commands::pick_library_folder,
             commands::scan_library,
             commands::backfill_missing_covers,
+            commands::refetch_cover,
             fetch::commands::fetch_availability,
             fetch::commands::fetch_search,
             fetch::commands::fetch_jobs,

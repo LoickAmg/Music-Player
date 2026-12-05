@@ -67,6 +67,8 @@ export const api = {
   scanLibrary: (root: string) => invoke<Track[]>("scan_library", { root }),
   /** Recherche une pochette pour les morceaux donnés, parmi ceux qui n'en ont pas (#25). Renvoie le nombre trouvé. */
   backfillMissingCovers: (trackIds: string[]) => invoke<number>("backfill_missing_covers", { trackIds }),
+  /** Nouvelle recherche de pochette pour un morceau (l'ancienne est remise si rien n'est trouvé). */
+  refetchCover: (trackId: string) => invoke<Track>("refetch_cover", { trackId }),
   getLibrary: () => invoke<Track[]>("get_library"),
   openAudioFile: (path: string) => invoke<Track | null>("open_audio_file", { path }),
   getCover: (path: string, trackId: string) => invoke<string | null>("get_cover", { path, trackId }),
