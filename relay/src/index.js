@@ -176,7 +176,10 @@ async function notifierPoussee(env, jetons, titre, corps) {
         method: "POST",
         headers: { authorization: `Bearer ${acces}`, "content-type": "application/json" },
         body: JSON.stringify({
-          message: { token: jeton, notification: { title: titre, body: corps }, android: { priority: "high", notification: { channel_id: "proches" } } },
+          // Message de données seul : l'appli Android le reçoit même fermée, relit le journal
+          // et montre une seule notification (nom du proche, nombre de messages), sans doublon
+          // avec la vérification de secours. Titre et corps servent si cette relecture échoue.
+          message: { token: jeton, data: { type: "proches", titre, corps }, android: { priority: "high" } },
         }),
       });
     } catch {

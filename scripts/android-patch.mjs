@@ -27,6 +27,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 
 const root = path.resolve("src-tauri/gen/android/app/src/main");
 if (!fs.existsSync(root)) {
@@ -107,6 +108,16 @@ if (!manifest.includes(".ProchesService")) {
   manifest = manifest.replace(
     /<\/application>/,
     `    <service android:name="${pkg}.ProchesService" android:exported="false" android:foregroundServiceType="remoteMessaging" />
+    </application>`,
+  );
+}
+if (!manifest.includes(".PushService")) {
+  // Notifications poussées (Firebase Cloud Messaging) : message reçu même appli fermée.
+  manifest = manifest.replace(
+    /<\/application>/,
+    `    <service android:name="${pkg}.PushService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
     </application>`,
   );
 }
@@ -1821,6 +1832,7 @@ object AvisWatch {
   }
 
   fun stop(context: Context) {
+    Push.unregister(context)
     prefs(context).edit().clear().apply()
     context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
   }
@@ -1934,6 +1946,7 @@ object ProchesWatch {
   fun watch(context: Context, base: String, code: String, secret: String, since: Long, names: String) {
     val known = prefs(context).getLong("since", 0L)
     prefs(context).edit().putString("base", base).putString("code", code).putString("secret", secret).putLong("since", maxOf(known, since)).putString("names", names).apply()
+    Push.register(context)
     val scheduler = context.getSystemService(JobScheduler::class.java)
     if (scheduler.getPendingJob(JOB_ID) != null) return
     val job = JobInfo.Builder(JOB_ID, ComponentName(context, ProchesCheckJob::class.java))
@@ -2123,6 +2136,121 @@ class ProchesBridge(private val context: Context) {
   @JavascriptInterface
   fun stop() {
     ProchesWatch.stop(context)
+  }
+}
+`,
+);
+
+
+// Notifications poussées (Firebase Cloud Messaging, #22) : le relais prévient l'appareil dès
+// qu'un message ou une demande arrive, appli fermée. L'appli relit alors le journal du profil
+// (ProchesWatch.check) : une seule notification, avec le nom du proche, sans doublon avec la
+// vérification de secours. Sans services Google (ou APK compilé sans google-services.json),
+// Firebase n'est pas initialisé : tout passe en silence, la vérification de secours reste.
+fs.writeFileSync(
+  path.join(kotlinDir, "PushService.kt"),
+  `package ${pkg}
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+object Push {
+  private const val NOTIFY = 33
+
+  /** Jeton de cet appareil inscrit sur le profil (une fois par jeton et par profil). */
+  fun register(context: Context) {
+    try {
+      FirebaseMessaging.getInstance().token.addOnSuccessListener { token -> Thread { send(context, token) }.start() }
+    } catch (e: Exception) {
+      // pas de Firebase (services Google absents, APK sans configuration) : secours seul
+    }
+  }
+
+  fun send(context: Context, token: String) {
+    val prefs = ProchesWatch.prefs(context)
+    val base = prefs.getString("base", null) ?: return
+    val code = prefs.getString("code", null) ?: return
+    val secret = prefs.getString("secret", null) ?: return
+    val key = code + ":" + token
+    if (prefs.getString("fcm", null) == key) return
+    if (post(base + "/v1/profil/" + code + "/fcm", JSONObject().put("secret", secret).put("jeton", token))) {
+      prefs.edit().putString("fcm", key).putString("fcmJeton", token).apply()
+    }
+  }
+
+  /** Profil quitté ou notifications coupées : le relais oublie ce jeton. */
+  fun unregister(context: Context) {
+    val prefs = ProchesWatch.prefs(context)
+    val base = prefs.getString("base", null) ?: return
+    val code = prefs.getString("code", null) ?: return
+    val secret = prefs.getString("secret", null) ?: return
+    val token = prefs.getString("fcmJeton", null) ?: return
+    Thread {
+      try {
+        post(base + "/v1/profil/" + code + "/fcmretirer", JSONObject().put("secret", secret).put("jeton", token))
+      } catch (e: Exception) {
+        // hors ligne : le relais l'oubliera quand Google le refusera
+      }
+    }.start()
+  }
+
+  private fun post(url: String, body: JSONObject): Boolean {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.requestMethod = "POST"
+    connection.doOutput = true
+    connection.connectTimeout = 15000
+    connection.readTimeout = 15000
+    connection.setRequestProperty("content-type", "application/json")
+    connection.outputStream.use { it.write(body.toString().toByteArray()) }
+    return connection.responseCode == 200
+  }
+
+  /** Relecture du journal impossible (réseau coupé juste après) : le titre envoyé par le relais. */
+  fun fallback(context: Context, title: String, body: String) {
+    if (ProchesWatch.visible || title.isBlank()) return
+    val manager = context.getSystemService(NotificationManager::class.java)
+    if (manager.getNotificationChannel("proches") == null) {
+      manager.createNotificationChannel(NotificationChannel("proches", "Messages et demandes des proches", NotificationManager.IMPORTANCE_DEFAULT))
+    }
+    val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+      PendingIntent.getActivity(context, 6, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+    val notification = Notification.Builder(context, "proches")
+      .setSmallIcon(android.R.drawable.ic_dialog_email)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setContentIntent(open)
+      .setAutoCancel(true)
+      .build()
+    manager.notify(NOTIFY, notification)
+  }
+}
+
+class PushService : FirebaseMessagingService() {
+  override fun onNewToken(token: String) {
+    try {
+      Push.send(this, token)
+    } catch (e: Exception) {
+      // hors ligne : réinscrit à la prochaine ouverture de l'appli
+    }
+  }
+
+  override fun onMessageReceived(message: RemoteMessage) {
+    // Déjà sur un fil d'arrière-plan (Firebase) : la relecture du journal peut s'y faire.
+    try {
+      ProchesWatch.check(this)
+    } catch (e: Exception) {
+      Push.fallback(this, message.data["titre"] ?: "", message.data["corps"] ?: "")
+    }
   }
 }
 `,
@@ -3089,6 +3217,33 @@ chaquopy {
 }
 `;
   fs.writeFileSync(appGradlePath, appGradle);
+}
+// Firebase (notifications poussées) : bibliothèque toujours là, plugin seulement avec la
+// configuration du projet Firebase, jamais dans le dépôt : variable GOOGLE_SERVICES_JSON (CI,
+// secret GitHub) ou fichier du PC de compilation (~/.music-player-android).
+const googleServices =
+  process.env.GOOGLE_SERVICES_JSON?.trim() ||
+  (() => {
+    const local = path.join(os.homedir(), ".music-player-android", "google-services.json");
+    return fs.existsSync(local) ? fs.readFileSync(local, "utf8") : "";
+  })();
+rootGradle = fs.readFileSync(rootGradlePath, "utf8");
+if (!rootGradle.includes("com.google.gms:google-services")) {
+  fs.writeFileSync(rootGradlePath, rootGradle.replace(/(classpath\("com\.android\.tools\.build:gradle:[^"]+"\))/, '$1\n        classpath("com.google.gms:google-services:4.4.2")'));
+}
+appGradle = fs.readFileSync(appGradlePath, "utf8");
+if (!appGradle.includes("firebase-messaging")) {
+  appGradle = appGradle.replace(/dependencies \{/, 'dependencies {\n    implementation("com.google.firebase:firebase-messaging:24.1.0")');
+}
+if (googleServices && !appGradle.includes("com.google.gms.google-services")) {
+  appGradle = appGradle.replace(/(id\("rust"\))/, '$1\n    id("com.google.gms.google-services")');
+}
+fs.writeFileSync(appGradlePath, appGradle);
+if (googleServices) {
+  JSON.parse(googleServices); // configuration abîmée : erreur claire plutôt qu'un APK sans push
+  fs.writeFileSync(path.join(androidDir, "app", "google-services.json"), googleServices);
+} else {
+  console.warn("google-services.json absent : APK sans notifications poussées (vérification de secours seule).");
 }
 // Appelé seulement depuis Rust (JNI) : sans cette règle, l'optimiseur de la version publiée
 // (R8) retire ses méthodes, qui semblent inutilisées.
