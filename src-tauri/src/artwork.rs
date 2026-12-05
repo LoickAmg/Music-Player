@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::fetch::matching::{score_match, TrackInfo};
-use crate::library::UNKNOWN_ARTIST;
+use crate::fetch::matching::{same_album, score_match, TrackInfo};
+use crate::library::{UNKNOWN_ALBUM, UNKNOWN_ARTIST};
 
 const SEARCH: &str = "https://itunes.apple.com/search";
 const DEEZER: &str = "https://api.deezer.com/search";
@@ -125,6 +125,80 @@ pub fn album_art(title: &str, artist: &str, duration_secs: Option<f64>) -> Optio
     download_image(&agent, &url)
 }
 
+/// Album trouvé dans un catalogue : nom, artiste, pochette.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AlbumHit {
+    #[serde(default)]
+    collection_name: String,
+    #[serde(default)]
+    artist_name: String,
+    #[serde(default)]
+    artwork_url100: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AlbumReply {
+    #[serde(default)]
+    results: Vec<AlbumHit>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DeezerAlbumReply {
+    #[serde(default)]
+    data: Vec<DeezerAlbumHit>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DeezerAlbumHit {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    artist: DeezerName,
+    #[serde(default)]
+    cover_big: Option<String>,
+}
+
+/// Pochette du premier album qui est bien le même (nom et artiste), en 600 × 600.
+fn best_album(hits: &[AlbumHit], album: &str, artist: &str) -> Option<String> {
+    hits.iter()
+        .filter(|h| same_album(album, artist, &h.collection_name, &h.artist_name))
+        .find_map(|h| h.artwork_url100.as_deref())
+        .map(|art| art.replace("100x100bb", SIZE))
+}
+
+/// Pochette officielle de l'album du morceau, quand le morceau lui-même n'a pas été retrouvé
+/// (étiquette mal orthographiée, piste absente du catalogue) : tous les morceaux d'un album
+/// partagent sa pochette. Seulement avec un vrai nom d'album et un artiste connus, et le même
+/// album chez le même artiste (`same_album`).
+pub fn album_cover(album: &str, artist: &str) -> Option<Vec<u8>> {
+    let (album, artist) = (album.trim(), artist.trim());
+    if album.is_empty() || album == UNKNOWN_ALBUM || artist.is_empty() || artist == UNKNOWN_ARTIST {
+        return None;
+    }
+    let term = format!("{artist} {album}");
+    let agent = agent();
+    let itunes = || -> Option<String> {
+        let mut reply = agent.get(SEARCH).header("User-Agent", USER_AGENT).query("term", &term).query("media", "music").query("entity", "album").query("limit", "10").call().ok()?;
+        if reply.status().as_u16() != 200 {
+            return None;
+        }
+        let body: AlbumReply = reply.body_mut().with_config().limit(2 * 1024 * 1024).read_json().ok()?;
+        best_album(&body.results, album, artist)
+    };
+    let deezer = || -> Option<String> {
+        let mut reply = agent.get("https://api.deezer.com/search/album").header("User-Agent", USER_AGENT).query("q", &term).query("limit", "10").call().ok()?;
+        if reply.status().as_u16() != 200 {
+            return None;
+        }
+        let body: DeezerAlbumReply = reply.body_mut().with_config().limit(2 * 1024 * 1024).read_json().ok()?;
+        let hits: Vec<AlbumHit> = body.data.into_iter().map(|d| AlbumHit { collection_name: d.title, artist_name: d.artist.name, artwork_url100: d.cover_big }).collect();
+        best_album(&hits, album, artist)
+    };
+    let url = itunes().or_else(deezer)?;
+    download_image(&agent, &url)
+}
+
 fn itunes_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, duration_secs: Option<f64>) -> Option<String> {
     let mut reply = agent
         .get(SEARCH)
@@ -205,6 +279,29 @@ mod tests {
         let reply: DeezerReply = serde_json::from_str(json).expect("réponse de Deezer");
         let songs: Vec<Song> = reply.data.iter().map(Song::from).collect();
         assert_eq!(best_artwork(&songs, "Don't", "Bryson Tiller", Some(199.0)).as_deref(), Some("https://cdn.example/dont/500x500.jpg"));
+    }
+
+    #[test]
+    fn album_cover_only_for_the_same_album() {
+        let reply: AlbumReply = serde_json::from_str(
+            r#"{"results":[
+            {"collectionName":"Cuphead - The Delicious Last Course (Original Soundtrack)","artistName":"Kristofer Maddigan","artworkUrl100":"https://is1.example/dlc/100x100bb.jpg"},
+            {"collectionName":"Cuphead (Original Soundtrack)","artistName":"Kristofer Maddigan","artworkUrl100":"https://is1.example/ost/100x100bb.jpg"}
+        ]}"#,
+        )
+        .expect("réponse du catalogue");
+        assert_eq!(best_album(&reply.results, "Cuphead - Original Soundtrack", "Kristofer Maddigan").as_deref(), Some("https://is1.example/ost/600x600bb.jpg"));
+        assert_eq!(best_album(&reply.results, "Cuphead - Original Soundtrack", "Autre Artiste"), None);
+        assert_eq!(album_cover(UNKNOWN_ALBUM, "Kristofer Maddigan"), None);
+    }
+
+    /// Essai réel (réseau) : `cargo test --lib -- --ignored --nocapture vraie_pochette_album`.
+    #[test]
+    #[ignore]
+    fn vraie_pochette_album() {
+        let art = album_cover("Cuphead - Original Soundtrack", "Kristofer Maddigan").expect("pochette de l'album trouvée");
+        println!("pochette d'album : {} octets", art.len());
+        assert!(art.len() > 10_000);
     }
 
     /// Essai réel (réseau) : `cargo test --lib -- --ignored --nocapture vraie_pochette`.

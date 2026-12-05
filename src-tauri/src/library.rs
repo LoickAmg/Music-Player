@@ -727,7 +727,22 @@ pub fn backfill_cover(track: &Track, cache_dir: &Path) -> Result<(), String> {
     if let Some(art) = crate::artwork::album_art(&track.title, &track.artist, Some(track.duration_secs)) {
         return store_cover(track, &art, cache_dir);
     }
+    // Morceau introuvable tel quel (étiquette mal orthographiée…) : la pochette de son album.
+    let album_artist = if track.album_artist.trim().is_empty() || track.album_artist == UNKNOWN_ARTIST { &track.artist } else { &track.album_artist };
+    if let Some(art) = crate::artwork::album_cover(&track.album, album_artist) {
+        return store_cover(track, &art, cache_dir);
+    }
     video_cover(track, cache_dir)
+}
+
+/// Clé d'album pour reprendre la pochette d'un morceau voisin : nom de l'album et artiste de
+/// l'album, sous forme comparable. `None` sans vrai nom d'album (« Album inconnu », vide) ni
+/// artiste : trop vague pour être sûr que c'est la même pochette.
+pub fn album_key(track: &Track) -> Option<(String, String)> {
+    let album = crate::lyrics::normalize(&track.album);
+    let artist = if track.album_artist.trim().is_empty() || track.album_artist == UNKNOWN_ARTIST { &track.artist } else { &track.album_artist };
+    let artist = crate::lyrics::normalize(artist);
+    (track.album != UNKNOWN_ALBUM && !album.trim().is_empty() && artist.trim() != "" && artist != crate::lyrics::normalize(UNKNOWN_ARTIST)).then_some((album, artist))
 }
 
 /// Pose la pochette : dans le fichier si possible, sinon dans le dossier des pochettes de

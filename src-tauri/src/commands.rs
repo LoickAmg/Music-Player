@@ -186,6 +186,14 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         .collect();
     let total = missing.len() as u64;
     let covers = state.covers_dir();
+    // Un autre morceau du même album a déjà sa pochette : c'est la même, reprise sans réseau.
+    let siblings: std::collections::HashMap<(String, String), (String, String)> = state
+        .library
+        .locked()
+        .iter()
+        .filter(|t| t.has_cover)
+        .filter_map(|t| library::album_key(t).map(|key| (key, (t.path.clone(), t.id.clone()))))
+        .collect();
     let mut found = 0u64;
     let mut last_error: Option<String> = None;
     for (i, track) in missing.iter().enumerate() {
@@ -199,7 +207,14 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         );
         // Une panique (image ou étiquette inattendue) ne doit ni laisser l'écran sur « Recherche… »
         // sans réponse, ni arrêter les morceaux suivants : elle devient une erreur lisible.
-        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| library::backfill_cover(track, &covers)))
+        let sibling = library::album_key(track)
+            .and_then(|key| siblings.get(&key))
+            .and_then(|(path, id)| library::cover_file(Path::new(path), id, &covers))
+            .and_then(|file| std::fs::read(file).ok());
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &sibling {
+            Some(art) => library::store_cover(track, art, &covers).or_else(|_| library::backfill_cover(track, &covers)),
+            None => library::backfill_cover(track, &covers),
+        }))
             .unwrap_or_else(|payload| Err(format!("erreur interne ({})", panic_message(payload.as_ref()))));
         match outcome {
             Ok(()) => found += 1,

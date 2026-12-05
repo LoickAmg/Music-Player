@@ -186,6 +186,25 @@ fn is_artist_link(word: &str) -> bool {
     matches!(word, "x" | "and" | "et" | "vs")
 }
 
+/// Mots sans rapport avec l'album lui-même (« Midnights - Single », « Cuphead (Original
+/// Soundtrack) » contre « Cuphead - Original Soundtrack »).
+const ALBUM_NOISE: &[&str] = &["single", "ep", "album"];
+
+/// Même album, chez le même artiste ? Sert à reprendre la pochette de l'album quand le titre
+/// du morceau ne se retrouve pas dans un catalogue (étiquette mal orthographiée, morceau absent) :
+/// tous les morceaux d'un album partagent sa pochette. Exigeant : nom de l'album quasi identique
+/// et artiste retrouvé.
+pub fn same_album(album: &str, artist: &str, candidate_album: &str, candidate_artist: &str) -> bool {
+    let clean = |text: &str| -> HashSet<String> { tokens(&words(text)).into_iter().filter(|w| !ALBUM_NOISE.contains(&w.as_str())).collect() };
+    let wanted = clean(album);
+    let found = clean(candidate_album);
+    let wanted_artist = tokens(&words(artist));
+    if wanted.is_empty() || wanted_artist.is_empty() {
+        return false;
+    }
+    token_similarity(&wanted, &found) >= 0.85 && artist_evidence(artist, &tokens(&words(candidate_artist)), &HashSet::new()) >= 0.5
+}
+
 fn is_year(word: &str) -> bool {
     word.len() == 4 && word.parse::<u16>().is_ok_and(|y| (1900..=2099).contains(&y))
 }
@@ -208,7 +227,18 @@ fn version_flags(words: &[String]) -> VersionFlags {
 
 #[cfg(test)]
 mod tests {
-    use super::{score_match, TrackInfo};
+    use super::{same_album, score_match, TrackInfo};
+
+    #[test]
+    fn reconnait_le_meme_album_malgre_la_ponctuation() {
+        assert!(same_album("Cuphead - Original Soundtrack", "Kristofer Maddigan", "Cuphead (Original Soundtrack)", "Kristofer Maddigan"));
+        assert!(same_album("Midnights", "Taylor Swift", "Midnights - Single", "Taylor Swift"));
+        // Autre album du même artiste, ou même nom chez un autre : refusé.
+        assert!(!same_album("Cuphead - Original Soundtrack", "Kristofer Maddigan", "Cuphead - The Delicious Last Course (Original Soundtrack)", "Kristofer Maddigan"));
+        assert!(!same_album("Greatest Hits", "Queen", "Greatest Hits", "ABBA"));
+        // Sans artiste, rien n'est assez sûr.
+        assert!(!same_album("Greatest Hits", "", "Greatest Hits", "Queen"));
+    }
 
     fn info<'a>(title: &'a str, artist: &'a str, duration_secs: Option<f64>) -> TrackInfo<'a> {
         TrackInfo { title, artist, duration_secs }
