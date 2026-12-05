@@ -1,12 +1,32 @@
 # État du projet
 
-Mis à jour le **27 novembre 2026** : **0.14.0** publiée (Mode immersif), rien en cours. À tenir à jour à
-chaque version : ce qui vient de sortir, ce qui reste, ce qui n'a pas été vérifié.
+Mis à jour le **5 décembre 2026** : **0.17.0** publiée (pochettes officielles, playlist envoyée
+avec ses sons), rien en cours. À tenir à jour à chaque version : ce qui vient de sortir, ce qui
+reste, ce qui n'a pas été vérifié.
 
 ## En cours : à reprendre en premier
 
-Rien en cours. **0.14.0 publiée le 27/11** (CI verte, 17 fichiers, `latest.json` 9 plateformes).
-À écouter au casque par le propriétaire (bureau, Pixel 6 Pro) : non fait avant publication.
+Rien en cours. **0.17.0 publiée le 04/12** (CI verte, 17 fichiers, `latest.json` 9 plateformes) ;
+`main` à jour avec GitHub, aucune branche locale en attente.
+
+**À vérifier sur de vrais appareils** (essayé seulement sur ordinateur et émulateur) :
+- playlist envoyée avec ses sons entre deux appareils (Proches) ;
+- « Retrouver les pochettes manquantes » sur une vraie bibliothèque de téléphone, et la pochette
+  d'un nouveau téléchargement ;
+- écran verrouillé avec un vrai code, pochette animée avec une vraie pochette ;
+- reprise après une pause avec des écouteurs Bluetooth (0.15.1, testeur Redmi) ;
+- Mode immersif écouté au casque (jamais fait).
+
+**Chez le contributeur (Jimo0x)** : #33 traduction (modifications demandées le 03/12 : français par
+défaut tant que la traduction n'est pas complète) ; #22 notifications, parties 2 et 3 (la partie 1,
+relais, est fusionnée mais **pas déployée**) ; #26 reconnaissance de sons (prototype à lancer).
+
+**Proposé, sur signal du propriétaire** : revue de sécurité (services iTunes et Deezer, fichiers
+dans les discussions) ; mesures réelles (démarrage, processeur, batterie) ; alléger Python sur
+Android après mesure ; Vitest dans la CI.
+
+### Lot 0.14.0 (Mode immersif), pour mémoire
+
 Repères du lot (cadré avec lui le 26/11) :
 - **Rotation 8D** (le son, ramené au centre, tourne autour de la tête ; vitesse 2 à 40
   tours/min, sens, intensité) avec **deux moteurs au choix** : *tête simplifiée* (modèle
@@ -36,6 +56,14 @@ Repères du lot (cadré avec lui le 26/11) :
 
 | Version | Date | Contenu principal |
 | --- | --- | --- |
+| 0.17.0 | 04/12/2026 | Pochettes officielles des albums (iTunes puis Deezer, `artwork.rs`), cherchées en arrière-plan après chaque téléchargement et par « Retrouver les pochettes » ; vignette YouTube en secours ; fichier non modifiable (Android) → pochette gardée dans le dossier `covers` de l'appli ; playlist envoyée avec ses sons dans la discussion (40 au plus) ; essai « titre et artiste inversés » seulement après « aucun résultat » ; #31 de Jimo0x fusionnée |
+| 0.16.3 | 04/12/2026 | Touche retour d'Android ferme la discussion ; toute la ligne d'un proche ouvre la discussion ; barre de défilement masquée sur écran tactile |
+| 0.16.2 | 04/12/2026 | Écran verrouillé : glisser vers le haut mène à l'écran de verrouillage d'Android ; pochette animée plein écran ↔ barre |
+| 0.16.1 | 03/12/2026 | Ticket du récap téléchargeable ; 13 écrans rares chargés à la demande (JS 747 → 577 ko) |
+| 0.16.0 | 02/12/2026 | Récap « Mon écoute » enrichi (Depuis le début, premier son, jeu Devine, fidèle ou curieux, ticket) ; versions publiées sans symboles et avec LTO « thin » (APK arm64 55,7 → 46,3 Mo) |
+| 0.15.1 | 02/12/2026 | « Lecture » n'est plus perdue quand la sortie audio est coupée pendant la pause (écouteurs Bluetooth) |
+| 0.15.0 | 28/11/2026 | Lecteur plein écran sur l'écran verrouillé d'Android (option) ; mise à jour Android téléchargée par parties |
+| 0.14.1 | 27/11/2026 | Mode immersif activé ou coupé d'un appui dans « À l'écoute » |
 | 0.14.0 | 27/11/2026 | Lot Mode immersif : rotation 8D (tête simplifiée Brown-Duda ou tête mesurée SADIE II), acoustique de salle (6 salles, Freeverb), réglages globaux et par playlist, panneau dans les Réglages, boutons dans « À l'écoute » et sur chaque playlist |
 | 0.13.0 | 26/11/2026 | Lot Ludique : vraie forme d'onde du morceau (Rust, `waveform.rs`, en cache) ; 6 styles de barre de progression sur « À l'écoute » (classique, vague, forme d'onde, perles, néon, segments) ; égaliseur 10 bandes (32 Hz à 16 kHz, anciens réglages à 3 bandes convertis) avec courbe à façonner, spectre en direct, 13 préréglages et « Comparer » ; choix de la sortie audio sur ordinateur ; « Quoi de neuf ? » en cartes avec « Essayer » ; accès rapides Télécharger et baladeur sur l'accueil du téléphone |
 | 0.12.0 | 26/11/2026 | Lot Personnalisation : arrière-plan (image ou pochette en cours, flou, voile, cadrage) ; motifs sur le fond ; couleurs avancées d'un thème ; jeu d'icônes SVG importé et nettoyé ; jaquettes faites des pochettes (une ou mosaïque de 4) ; paquet de thème complet `.mptheme` |
