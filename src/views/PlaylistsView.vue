@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import type { Playlist } from "@/lib/types";
 import { useFavoritesStore } from "@/stores/favorites";
 import { useLibraryStore } from "@/stores/library";
@@ -18,6 +18,15 @@ const favorites = useFavoritesStore();
 // Titres aimés, présentés comme une playlist (mêmes morceaux que la page « Titres aimés »).
 const liked = computed(() => library.tracks.filter((t) => favorites.isFavorite(t.id)).length);
 
+/** « Envoyer » : la prochaine playlist touchée s'ouvre dans la fenêtre de partage au lieu de s'afficher. */
+const picking = ref(false);
+function openPlaylist(p: Playlist) {
+  if (!picking.value) return ui.go({ name: "playlist", id: p.id });
+  picking.value = false;
+  if (!present(p)) return ui.notify("Cette playlist est vide : rien à envoyer.");
+  share.open({ kind: "playlist", id: p.id }, p.name);
+}
+
 /** Morceaux réellement présents (sans les fichiers déplacés ou supprimés). */
 function present(p: Playlist): number {
   return p.track_ids.filter((id) => library.byId(id)).length;
@@ -26,16 +35,29 @@ function present(p: Playlist): number {
 
 <template>
   <div class="page">
-    <div class="head">
-      <h1 class="page-title">Playlists</h1>
-      <div class="head-actions">
-        <button type="button" class="pill pill-ghost" title="Recréer ses playlists Spotify avec sa musique, et télécharger les morceaux manquants" @click="ui.go({ name: 'spotify' })">Depuis Spotify</button>
-        <button type="button" class="pill pill-ghost" @click="share.receiving = true"><Icon name="import" :size="15" /> Recevoir</button>
-        <button type="button" class="pill pill-accent" @click="ui.playlistDialog = { mode: 'create' }"><Icon name="plus" :size="15" /> Nouvelle</button>
-      </div>
+    <h1 class="page-title">Playlists</h1>
+    <!-- Créer, envoyer, recevoir, importer : quatre actions de même poids, rangées en tuiles
+         égales sur téléphone (la rangée débordait de l'écran, avis du 05/12). -->
+    <div class="actions" role="toolbar" aria-label="Actions sur les playlists">
+      <button type="button" class="pill pill-accent action" @click="ui.playlistDialog = { mode: 'create' }">
+        <Icon name="plus" :size="18" /><span>Nouvelle</span>
+      </button>
+      <button type="button" class="pill pill-ghost action" :class="{ on: picking }" :aria-pressed="picking" title="Choisir une playlist à envoyer (appareil voisin, code ou proche)" :disabled="!playlists.items.length" @click="picking = !picking">
+        <Icon name="share" :size="18" /><span>Envoyer</span>
+      </button>
+      <button type="button" class="pill pill-ghost action" title="Recevoir une playlist ou un son avec le code de la personne qui partage" @click="share.receiving = true">
+        <Icon name="import" :size="18" /><span>Recevoir</span>
+      </button>
+      <button type="button" class="pill pill-ghost action" title="Recréer ses playlists Spotify avec sa musique, et télécharger les morceaux manquants" @click="ui.go({ name: 'spotify' })">
+        <Icon name="playlist" :size="18" /><span>Spotify</span>
+      </button>
     </div>
+    <p v-if="picking" class="picking" role="status">
+      Touchez la playlist à envoyer.
+      <button type="button" class="link" @click="picking = false">Annuler</button>
+    </p>
     <div class="grid">
-      <button type="button" class="card" @click="ui.go({ name: 'favorites' })">
+      <button v-if="!picking" type="button" class="card" @click="ui.go({ name: 'favorites' })">
         <span class="liked-cover">
           <PlaylistCover name="Titres aimés" theme="aurora" :styling="{ showName: false, pattern: 'none' }" :radius="10" />
           <Icon name="heart" :size="44" class="heart" style="--icon-fill: currentColor" />
@@ -43,7 +65,7 @@ function present(p: Playlist): number {
         <span class="name">Titres aimés</span>
         <span class="count">{{ liked }} morceau{{ liked > 1 ? "x" : "" }}</span>
       </button>
-      <button v-for="p in playlists.items" :key="p.id" type="button" class="card" @click="ui.go({ name: 'playlist', id: p.id })">
+      <button v-for="p in playlists.items" :key="p.id" type="button" class="card" :class="{ pickable: picking }" @click="openPlaylist(p)">
         <PlaylistCover :name="p.name" :theme="p.theme" :styling="p.style" :track-ids="p.track_ids" :radius="10" />
         <span class="name">{{ p.name }}</span>
         <span class="count">{{ present(p) }} morceau{{ present(p) > 1 ? "x" : "" }}</span>
@@ -57,15 +79,63 @@ function present(p: Playlist): number {
 </template>
 
 <style scoped>
-.head {
+.page-title {
+  margin-bottom: var(--space-3);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.action.on {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.picking {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.head-actions {
-  display: flex;
   gap: var(--space-2);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  color: var(--accent);
+  font-weight: 600;
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text-2);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.card.pickable {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+/* Téléphone : quatre tuiles égales sur une ligne, icône au-dessus du mot, rien ne déborde. */
+@media (max-width: 640px) {
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .action {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    height: auto;
+    min-height: 62px;
+    padding: 8px 4px;
+    border-radius: 12px;
+    font-size: 12px;
+  }
+  .action span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 .grid {
   display: grid;
