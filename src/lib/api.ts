@@ -277,10 +277,10 @@ export async function onAlignEvents(handlers: {
 
 /** Avancement de la recherche de pochettes manquantes (#25). */
 export async function onCoverBackfillProgress(
-  handler: (p: { done: number; total: number; found: number }) => void,
+  handler: (p: import("./coverSearch").CoverProgress) => void,
 ): Promise<UnlistenFn> {
   try {
-    return await listen<{ done: number; total: number; found: number }>("cover-backfill-progress", (e) => handler(e.payload));
+    return await listen<import("./coverSearch").CoverProgress>("cover-backfill-progress", (e) => handler(e.payload));
   } catch {
     return () => {};
   }

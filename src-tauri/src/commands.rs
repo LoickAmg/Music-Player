@@ -190,6 +190,31 @@ struct CoverBackfillProgress {
     done: u64,
     total: u64,
     found: u64,
+    complete: bool,
+    item: Option<CoverBackfillItem>,
+}
+
+#[derive(Clone, Serialize)]
+struct CoverBackfillItem {
+    id: String,
+    title: String,
+    artist: String,
+    album: String,
+    status: &'static str,
+    detail: Option<String>,
+}
+
+impl CoverBackfillItem {
+    fn new(track: &Track, status: &'static str, detail: Option<String>) -> Self {
+        Self {
+            id: track.id.clone(),
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+            album: track.album.clone(),
+            status,
+            detail,
+        }
+    }
 }
 
 /// Texte d'une panique rattrapée.
@@ -295,6 +320,8 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
                 done: i as u64,
                 total,
                 found,
+                complete: false,
+                item: Some(CoverBackfillItem::new(track, "searching", None)),
             },
         );
         // Une panique (image ou étiquette inattendue) ne doit ni laisser l'écran sur « Recherche… »
@@ -313,19 +340,20 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
             None => library::backfill_cover(track, &covers),
         }))
             .unwrap_or_else(|payload| Err(format!("erreur interne ({})", panic_message(payload.as_ref()))));
-        match outcome {
-            Ok(()) => found += 1,
-            Err(error) => last_error = Some(error),
-        }
+        let item = match outcome {
+            Ok(()) => {
+                found += 1;
+                CoverBackfillItem::new(track, "found", None)
+            }
+            Err(error) => {
+                last_error = Some(error.clone());
+                CoverBackfillItem::new(track, "not_found", Some(error))
+            }
+        };
+        let _ = app.emit("cover-backfill-progress", CoverBackfillProgress {
+            done: i as u64 + 1, total, found, complete: false, item: Some(item),
+        });
     }
-    let _ = app.emit(
-        "cover-backfill-progress",
-        CoverBackfillProgress {
-            done: total,
-            total,
-            found,
-        },
-    );
 
     if found > 0 {
         // Seuls les morceaux qu'on vient de retoucher : pas toute la bibliothèque, qui peut
@@ -354,6 +382,9 @@ pub fn backfill_missing_covers(app: AppHandle, track_ids: Vec<String>) -> Result
         }
         let _ = app.emit("library-updated", &tracks);
     }
+    let _ = app.emit("cover-backfill-progress", CoverBackfillProgress {
+        done: total, total, found, complete: true, item: None,
+    });
     // Rien de trouvé : la raison (délai dépassé, écriture refusée, aucun résultat proche…) plutôt
     // qu'un simple « aucune pochette », pour savoir quoi faire.
     match last_error {

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
+import Artwork from "@/components/Artwork.vue";
+import { useLibraryStore } from "@/stores/library";
+import type { CoverSearchStatus } from "@/lib/coverSearch";
 import FetchJobs from "@/components/FetchJobs.vue";
 import TransferRow from "@/components/TransferRow.vue";
 import Icon from "@/components/Icon.vue";
@@ -18,6 +21,23 @@ const fetchStore = useFetchStore();
 const covers = useCoversStore();
 const updater = useUpdaterStore();
 const ui = useUiStore();
+const library = useLibraryStore();
+const coverFilter = ref<"all" | "found" | "not_found">("all");
+const visibleCovers = ref(50);
+const filteredCovers = computed(() => covers.results.filter((item) => coverFilter.value === "all" || item.status === coverFilter.value));
+const foundCovers = computed(() => covers.results.filter((item) => item.status === "found").length);
+watch(coverFilter, () => { visibleCovers.value = 50; });
+const coverStatus: Record<CoverSearchStatus, string> = {
+  pending: "En attente", searching: "Recherche en cours", found: "Pochette ajoutée", not_found: "Aucune pochette ajoutée", interrupted: "Recherche interrompue",
+};
+const retryableCovers = computed(() => covers.results
+  .filter((item) => (item.status === "not_found" || item.status === "interrupted") && library.byId(item.id) && !library.byId(item.id)?.has_cover)
+  .map((item) => item.id));
+function previewCover(id: string) {
+  const track = library.byId(id);
+  // Le résultat arrive avant la mise à jour globale de la bibliothèque.
+  return track && (track.has_cover || covers.running) ? { ...track, has_cover: true } : null;
+}
 
 onMounted(() => {
   void fetchStore.initialize();
@@ -90,17 +110,49 @@ function clearTransfers() {
       <FetchJobs />
     </section>
 
-    <section v-if="covers.running || covers.progress" class="block" aria-labelledby="act-covers">
+    <section v-if="covers.running || covers.progress || covers.results.length" class="block" aria-labelledby="act-covers">
       <header><h2 id="act-covers">Pochettes</h2></header>
       <div class="row">
         <strong>{{ covers.running ? "Recherche en cours" : "Recherche terminée" }}</strong>
         <span v-if="covers.progress?.total" class="muted"
           >{{ covers.progress.done }} sur {{ covers.progress.total }} · {{ covers.progress.found }} trouvée{{ covers.progress.found > 1 ? "s" : "" }}</span
         >
+        <span v-if="!covers.running && covers.results.length" class="muted">
+          Bilan du détail · {{ foundCovers }} sur {{ covers.results.length }} pochettes ajoutées
+        </span>
         <span v-if="covers.running" class="bar" :class="{ indeterminate: !covers.progress?.total }"
           ><i :style="covers.progress?.total ? { width: `${(covers.progress.done / covers.progress.total) * 100}%` } : undefined"
         /></span>
       </div>
+      <details v-if="covers.results.length" class="cover-details" open>
+        <summary>Détail par morceau · {{ covers.results.length }}</summary>
+        <div class="cover-filters">
+          <label>Afficher
+            <select v-model="coverFilter">
+              <option value="all">Tous les morceaux</option>
+              <option value="found">Pochettes ajoutées</option>
+              <option value="not_found">Sans pochette ajoutée</option>
+            </select>
+          </label>
+          <button v-if="!covers.running && retryableCovers.length" type="button" class="link" @click="covers.start(retryableCovers, true)">
+            Réessayer les échecs ({{ retryableCovers.length }})
+          </button>
+        </div>
+        <p v-if="!filteredCovers.length" class="muted">Aucun morceau dans cette catégorie.</p>
+        <div class="rows">
+          <div v-for="item in filteredCovers.slice(0, visibleCovers)" :key="item.id" class="cover-item">
+            <Artwork v-if="item.status === 'found' && previewCover(item.id)" :track="previewCover(item.id)" :radius="5" />
+            <span v-else class="cover-placeholder"><Icon name="image" :size="20" /></span>
+            <div class="cover-info">
+              <strong>{{ item.title }}</strong>
+              <span class="muted">{{ [item.artist, item.album].filter(Boolean).join(" · ") }}</span>
+              <span class="muted">{{ coverStatus[item.status] }}</span>
+              <span v-if="item.detail" class="muted">{{ item.detail }}</span>
+            </div>
+          </div>
+        </div>
+        <button v-if="visibleCovers < filteredCovers.length" type="button" class="link" @click="visibleCovers += 50">Afficher la suite</button>
+      </details>
     </section>
 
     <section v-if="updater.installing" class="block" aria-labelledby="act-update">
@@ -144,6 +196,14 @@ function clearTransfers() {
   display: grid;
   gap: 8px;
 }
+.cover-details { margin-top: 12px; }
+.cover-details summary { cursor: pointer; }
+.cover-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0; }
+.cover-filters select { margin-left: 6px; }
+.cover-item { display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--bg-active); border-radius: 8px; }
+.cover-item > :first-child, .cover-placeholder { width: 48px; height: 48px; flex: none; }
+.cover-placeholder { display: grid; place-items: center; background: var(--bg-active); border-radius: 5px; }
+.cover-info { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .row {
   display: grid;
   gap: 4px;
