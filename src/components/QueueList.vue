@@ -31,7 +31,7 @@ const remaining = computed(() => {
     <template v-if="player.currentTrack">
       <p class="q-title">En cours de lecture</p>
       <div class="q-item current">
-        <Artwork :track="player.currentTrack" :radius="4" />
+        <Artwork :track="player.currentTrack" />
         <div class="q-text">
           <span class="q-t">{{ player.currentTrack.title }}</span>
           <span class="q-s">{{ player.currentTrack.artist }}</span>
@@ -53,7 +53,7 @@ const remaining = computed(() => {
       @dblclick="player.playTrackNow(entry.track!.id)"
       @click="ui.isTouch && player.playTrackNow(entry.track!.id)"
     >
-      <Artwork :track="entry.track" :radius="4" />
+      <Artwork :track="entry.track" />
       <div class="q-text">
         <span class="q-t">{{ entry.track!.title }}</span>
         <span class="q-s">{{ entry.track!.artist }} · {{ formatDuration(entry.track!.duration_secs) }}</span>

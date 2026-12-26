@@ -48,6 +48,8 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --page-gutter: clamp(20px, 3.6vw, 56px);
+  --section-gap: clamp(24px, 3vw, 36px);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 30px 60px rgba(0, 0, 0, 0.45);
   --ease: cubic-bezier(0.25, 1, 0.5, 1);
@@ -224,8 +226,9 @@ select option:checked {
   border-radius: 8px;
   background: transparent;
   color: var(--text-2);
-  transition: color 0.15s, background 0.15s;
+  transition: color 0.15s, background 0.15s, transform 0.15s var(--ease);
 }
+.icon-btn:active { transform: scale(0.94); }
 /* Survol à la souris seulement : sur écran tactile, le fond restait collé après un appui. */
 @media (hover: hover) {
   .icon-btn:hover {
@@ -242,7 +245,9 @@ select option:checked {
 }
 
 .page {
-  padding: clamp(28px, 4vw, 56px) clamp(24px, 4vw, 64px) 60px;
+  width: min(100%, 1680px);
+  margin-inline: auto;
+  padding: clamp(28px, 3.6vw, 52px) var(--page-gutter) 60px;
 }
 .page-title {
   margin: 4px 0 26px;
@@ -351,7 +356,7 @@ select option:checked {
     font-size: 15px;
   }
   .page {
-    padding: 8px 16px 24px;
+    padding: 12px max(16px, var(--safe-right)) 28px max(16px, var(--safe-left));
   }
   .page-title {
     margin: 6px 0 16px;

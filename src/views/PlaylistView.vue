@@ -96,7 +96,7 @@ function share() {
   <div v-if="playlist" class="page">
     <header class="hero">
       <button type="button" class="cover" title="Personnaliser la jaquette" @click="ui.playlistDialog = { mode: 'edit', id: playlist.id }">
-        <PlaylistCover :name="playlist.name" :theme="playlist.theme" :styling="playlist.style" :track-ids="playlist.track_ids" :radius="10" />
+        <PlaylistCover :name="playlist.name" :theme="playlist.theme" :styling="playlist.style" :track-ids="playlist.track_ids" />
         <span class="cover-edit">Personnaliser</span>
       </button>
       <div class="info">
@@ -130,19 +130,21 @@ function share() {
           <button v-if="ids.length" type="button" class="pill pill-ghost" :class="{ on: ui.selecting }" @click="ui.selecting ? ui.clearSelection() : ui.startSelection()">
             <Icon name="check" :size="15" /> {{ ui.selecting ? "Terminer" : "Sélectionner" }}
           </button>
-          <button type="button" class="icon-btn" title="Personnaliser (nom, jaquette)" aria-label="Personnaliser la playlist" @click="ui.playlistDialog = { mode: 'edit', id: playlist.id }"><Icon name="brush" :size="17" /></button>
-          <button
-            type="button"
-            class="icon-btn"
-            :class="{ on: immersive.hasOwn(playlist.id) }"
-            :title="immersive.hasOwn(playlist.id) ? `Ambiance de la playlist : ${describeImmersive(immersive.settingsFor(playlist.id))}` : 'Donner une ambiance à cette playlist (mode immersif)'"
-            aria-label="Ambiance de la playlist"
-            @click="showAmbience = true"
-          >
-            <Icon name="orbit" :size="17" />
-          </button>
-          <button type="button" class="icon-btn" title="Partager cette playlist" aria-label="Partager cette playlist" :disabled="!ids.length" @click="share"><Icon name="share" :size="17" /></button>
-          <button type="button" class="icon-btn" title="Supprimer la playlist" aria-label="Supprimer la playlist" @click="remove"><Icon name="trash" :size="17" /></button>
+          <div class="action-tools" role="group" aria-label="Autres actions de la playlist">
+            <button type="button" class="icon-btn" title="Personnaliser (nom, jaquette)" aria-label="Personnaliser la playlist" @click="ui.playlistDialog = { mode: 'edit', id: playlist.id }"><Icon name="brush" :size="17" /></button>
+            <button
+              type="button"
+              class="icon-btn"
+              :class="{ on: immersive.hasOwn(playlist.id) }"
+              :title="immersive.hasOwn(playlist.id) ? `Ambiance de la playlist : ${describeImmersive(immersive.settingsFor(playlist.id))}` : 'Donner une ambiance à cette playlist (mode immersif)'"
+              aria-label="Ambiance de la playlist"
+              @click="showAmbience = true"
+            >
+              <Icon name="orbit" :size="17" />
+            </button>
+            <button type="button" class="icon-btn" title="Partager cette playlist" aria-label="Partager cette playlist" :disabled="!ids.length" @click="share"><Icon name="share" :size="17" /></button>
+            <button type="button" class="icon-btn" title="Supprimer la playlist" aria-label="Supprimer la playlist" @click="remove"><Icon name="trash" :size="17" /></button>
+          </div>
         </div>
       </div>
     </header>
@@ -205,7 +207,7 @@ function share() {
   flex: none;
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 0;
   overflow: hidden;
   background: none;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
@@ -255,8 +257,17 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-top: 16px;
+}
+.action-tools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--separator);
 }
 .pill:disabled {
   opacity: 0.4;
@@ -287,6 +298,7 @@ h1 {
     justify-content: flex-start;
     flex-wrap: wrap;
   }
+  .action-tools { margin-left: 0; padding-left: 0; border-left: 0; }
   .info { flex: 1 1 130px; }
   .art,
   .cover {

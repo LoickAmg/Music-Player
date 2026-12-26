@@ -300,7 +300,7 @@ async function saveReceipt() {
 
           <template v-else-if="current === 'first' && r.firstListen">
             <p class="kicker rise">Tout a commencé avec</p>
-            <div class="cover pop"><Artwork :track="firstTrack" :radius="14" eager /></div>
+            <div class="cover pop"><Artwork :track="firstTrack" eager /></div>
             <h2 class="big rise d2">{{ r.firstListen.title }}</h2>
             <p class="lead rise d3">{{ r.firstListen.artist }} · le {{ dayLabel(firstDate) }}<template v-if="all"> {{ firstDate.getFullYear() }}</template>.</p>
             <p class="note rise d3">Ton tout premier son {{ subject }}.</p>
@@ -373,7 +373,7 @@ async function saveReceipt() {
 
           <template v-else-if="current === 'artist'">
             <p class="kicker rise">Ton artiste n°1</p>
-            <div class="cover round pop"><Artwork :track="track(top(r.topArtists))" :radius="999" eager /></div>
+            <div class="cover round pop"><Artwork :track="track(top(r.topArtists))" eager /></div>
             <h2 class="big rise d2">{{ r.topArtists[0].label }}</h2>
             <p class="lead rise d3">{{ formatListening(r.topArtists[0].secs) }} ensemble, {{ r.topArtists[0].plays }} écoutes.</p>
           </template>
@@ -382,7 +382,7 @@ async function saveReceipt() {
             <p class="kicker rise">Tes artistes</p>
             <ol class="list ranked">
               <li v-for="(a, i) in r.topArtists.slice(0, 5)" :key="a.key" class="in" :style="{ animationDelay: `${0.2 + i * 0.18}s` }">
-                <b>{{ i + 1 }}</b><span class="mini round"><Artwork :track="track(a)" :radius="999" eager /></span><span class="name">{{ a.label }}</span>
+                <b>{{ i + 1 }}</b><span class="mini round"><Artwork :track="track(a)" eager /></span><span class="name">{{ a.label }}</span>
               </li>
             </ol>
           </template>
@@ -401,7 +401,7 @@ async function saveReceipt() {
 
           <template v-else-if="current === 'track'">
             <p class="kicker rise">Ton morceau n°1</p>
-            <div class="cover pop spin-in"><Artwork :track="track(top(r.topTracks))" :radius="14" eager /></div>
+            <div class="cover pop spin-in"><Artwork :track="track(top(r.topTracks))" eager /></div>
             <h2 class="big rise d2">{{ r.topTracks[0].label }}</h2>
             <p class="lead rise d3">{{ r.topTracks[0].sub }} · écouté {{ r.topTracks[0].plays }} fois.</p>
           </template>
@@ -410,7 +410,7 @@ async function saveReceipt() {
             <p class="kicker rise">Tes morceaux</p>
             <ol class="list ranked">
               <li v-for="(t, i) in r.topTracks.slice(0, 5)" :key="t.key" class="in" :style="{ animationDelay: `${0.2 + i * 0.18}s` }">
-                <b>{{ i + 1 }}</b><span class="mini"><Artwork :track="track(t)" :radius="6" eager /></span>
+                <b>{{ i + 1 }}</b><span class="mini"><Artwork :track="track(t)" eager /></span>
                 <span class="name">{{ t.label }}<small>{{ t.sub }}</small></span>
               </li>
             </ol>
@@ -473,7 +473,7 @@ async function saveReceipt() {
           <template v-else-if="current === 'summary'">
             <div class="card pop">
               <div class="card-head">
-                <div class="card-cover"><Artwork :track="track(top(r.topTracks))" :radius="12" eager /></div>
+                <div class="card-cover"><Artwork :track="track(top(r.topTracks))" eager /></div>
                 <div>
                   <p class="kicker">{{ all ? "Toute mon histoire en musique" : year ? "Mon année en musique" : "Mon mois en musique" }}</p>
                   <p class="card-title">{{ all ? "Depuis le début" : year ? periodYear : cap(r.label) }}</p>

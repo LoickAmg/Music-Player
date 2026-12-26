@@ -50,7 +50,7 @@ function play(index: number) {
   <div class="page">
     <PageHeading eyebrow="Bibliothèque" title="Ajouts récents" description="Les derniers morceaux de votre bibliothèque." />
     <section v-if="featured" class="featured" aria-label="Dernier ajout">
-      <div class="featured-art"><Artwork :track="featured" :radius="10" eager /></div>
+      <div class="featured-art"><Artwork :track="featured" eager /></div>
       <div class="featured-info">
         <p class="eyebrow">Dernier ajout</p>
         <h2>{{ featured.title }}</h2>
@@ -86,7 +86,7 @@ function play(index: number) {
         </span>
       </button>
     </div>
-    <button v-else-if="ui.isMobile" type="button" class="voices-link" @click="ui.go({ name: 'friends' })">
+    <button v-else-if="ui.isMobile" type="button" class="friends-link" @click="ui.go({ name: 'friends' })">
       <Icon name="user" :size="18" />
       <span>
         <strong>Proches</strong>
@@ -96,15 +96,6 @@ function play(index: number) {
       </span>
       <span class="chev" aria-hidden="true">›</span>
     </button>
-    <button v-if="library.voices.length" type="button" class="voices-link" @click="ui.go({ name: 'voices' })">
-      <Icon name="mic" :size="18" />
-      <span>
-        <strong>Vocaux et enregistrements</strong>
-        <small>{{ library.voices.length }} fichier{{ library.voices.length > 1 ? "s" : "" }} rangé{{ library.voices.length > 1 ? "s" : "" }} à part de la musique</small>
-      </span>
-      <span class="chev" aria-hidden="true">›</span>
-    </button>
-
     <section v-if="received.length">
       <div class="head"><h2>Reçus récemment</h2><button type="button" class="more" @click="ui.go({ name: 'shared' })">Historique</button></div>
       <div class="list">
@@ -258,6 +249,29 @@ h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.friends-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin: 0 0 24px;
+  padding: 12px 14px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius);
+  background: rgba(var(--fg-rgb), 0.045);
+  color: var(--text);
+  text-align: left;
+}
+.friends-link > :first-child { color: var(--accent); }
+.friends-link span:not(.chev) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.friends-link strong { font-size: 14px; }
+.friends-link small { font-size: 12px; line-height: 1.4; color: var(--text-2); }
+.friends-link .chev { font-size: 20px; color: var(--text-2); }
 .quick {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -295,41 +309,5 @@ h2 {
   .quick-tile {
     transition: none;
   }
-}
-.voices-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  margin: 0 0 24px;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 12px;
-  background: rgba(var(--fg-rgb), 0.06);
-  color: var(--text);
-  text-align: left;
-}
-.voices-link:hover {
-  background: rgba(var(--fg-rgb), 0.1);
-}
-.voices-link > :first-child {
-  color: var(--accent);
-}
-.voices-link span:not(.chev) {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.voices-link strong {
-  font-size: 14px;
-}
-.voices-link small {
-  font-size: 12px;
-  color: var(--text-2);
-}
-.chev {
-  font-size: 20px;
-  color: var(--text-2);
 }
 </style>

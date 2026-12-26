@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
 .app {
   height: 100%;
   display: grid;
-  grid-template-columns: 236px 1fr;
+  grid-template-columns: 252px minmax(0, 1fr);
   background: var(--bg-content);
   /* L'arrière-plan choisi (AppBackdrop, z-index -1) passe sous l'interface, au-dessus de ce fond. */
   isolation: isolate;
@@ -590,6 +590,9 @@ onBeforeUnmount(() => {
   padding-bottom: calc(140px + var(--safe-bottom));
 }
 .app.mobile .toast {
+  bottom: calc(84px + var(--safe-bottom));
+}
+.app.mobile.has-track .toast {
   bottom: calc(150px + var(--safe-bottom));
 }
 .main {
@@ -761,12 +764,17 @@ onBeforeUnmount(() => {
   bottom: 28px;
   z-index: 70;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
   padding: 9px 16px;
   border-radius: var(--radius);
   background: rgba(var(--surface-rgb), 0.95);
   backdrop-filter: blur(20px);
   box-shadow: var(--shadow);
   font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .fade-enter-active,
 .fade-leave-active {

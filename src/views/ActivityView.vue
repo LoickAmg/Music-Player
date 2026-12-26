@@ -136,7 +136,7 @@ function clearTransfers() {
         <p v-if="!filteredCovers.length" class="muted">Aucun morceau dans cette catégorie.</p>
         <div class="rows">
           <div v-for="item in filteredCovers.slice(0, visibleCovers)" :key="item.id" class="cover-item">
-            <Artwork v-if="item.status === 'found' && previewCover(item.id)" :track="previewCover(item.id)" :radius="5" />
+            <Artwork v-if="item.status === 'found' && previewCover(item.id)" :track="previewCover(item.id)" />
             <span v-else class="cover-placeholder"><Icon name="image" :size="20" /></span>
             <div class="cover-info">
               <strong>{{ item.title }}</strong>

@@ -141,7 +141,7 @@ function playTop() {
           <ol class="rank">
             <li v-for="(t, i) in recap.topTracks.slice(0, 5)" :key="t.key" @dblclick="library.byId(t.key) && player.playTrackNow(t.key)">
               <span class="n">{{ i + 1 }}</span>
-              <Artwork :track="track(t)" :radius="5" class="art" />
+              <Artwork :track="track(t)" class="art" />
               <span class="txt"><b>{{ t.label }}</b><small>{{ t.sub }}</small></span>
               <span class="val">{{ t.plays }} ×</span>
             </li>
@@ -152,7 +152,7 @@ function playTop() {
           <ol class="rank">
             <li v-for="(a, i) in recap.topArtists.slice(0, 5)" :key="a.key" @click="ui.go({ name: 'artists', artist: a.label })">
               <span class="n">{{ i + 1 }}</span>
-              <Artwork :track="track(a)" :radius="50" class="art round" />
+              <Artwork :track="track(a)" class="art round" />
               <span class="txt"><b>{{ a.label }}</b><small>{{ a.plays }} écoutes</small></span>
               <span class="val">{{ formatListening(a.secs) }}</span>
             </li>
@@ -163,7 +163,7 @@ function playTop() {
           <ol class="rank">
             <li v-for="(a, i) in recap.topAlbums.slice(0, 5)" :key="a.key">
               <span class="n">{{ i + 1 }}</span>
-              <Artwork :track="track(a)" :radius="5" class="art" />
+              <Artwork :track="track(a)" class="art" />
               <span class="txt"><b>{{ a.label }}</b><small>{{ a.sub }}</small></span>
               <span class="val">{{ formatListening(a.secs) }}</span>
             </li>

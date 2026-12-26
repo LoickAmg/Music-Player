@@ -32,7 +32,7 @@ async function playAlbumNext() {
 <template>
   <div v-if="album" class="page">
     <header class="hero">
-      <Artwork :track="album.coverTrack" :label="album.title" :radius="10" eager class="art" />
+      <Artwork :track="album.coverTrack" :label="album.title" eager class="art" />
       <div class="info">
         <p class="kicker">Album</p>
         <h1>{{ album.title }}</h1>
@@ -71,7 +71,7 @@ async function playAlbumNext() {
       <h2>Plus de {{ album.artist }}</h2>
       <div class="mini-grid">
         <button v-for="a in others" :key="a.key" type="button" class="mini" @click="ui.go({ name: 'album', key: a.key })">
-          <Artwork :track="a.coverTrack" :label="a.title" :radius="6" />
+          <Artwork :track="a.coverTrack" :label="a.title" />
           <span>{{ a.title }}</span>
         </button>
       </div>

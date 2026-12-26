@@ -112,7 +112,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
           <button type="button" class="best-open" @click="best.kind === 'artiste' ? ui.go({ name: 'artists', artist: best.artist.name }) : playTracks(best.track)">
           <div class="best-art" :class="{ round: best.kind === 'artiste' }">
             <ArtistAvatar v-if="best.kind === 'artiste'" :artist="best.artist" eager />
-            <Artwork v-else :track="best.track" :radius="10" eager />
+            <Artwork v-else :track="best.track" eager />
           </div>
           <strong class="best-title">{{ best.kind === "artiste" ? best.artist.name : best.track.title }}</strong>
           <span class="best-sub">
