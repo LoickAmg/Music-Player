@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.18.2",
+    "date": "2026-12-26",
+    "items": [
+      "Téléchargements : un nouvel essai automatique après certaines erreurs réseau ou un délai dépassé.",
+      "Récents : les morceaux importés pendant l’analyse de la bibliothèque restent présents.",
+      "Windows : une icône de fichier audio blanche avec une note bleue lorsque Music Player est choisi comme lecteur par défaut."
+    ]
+  },
+  {
     "version": "0.18.1",
     "date": "2026-12-05",
     "items": [

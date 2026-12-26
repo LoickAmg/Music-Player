@@ -1,5 +1,10 @@
 # État du projet
 
+## Version 0.18.2 en préparation
+
+Correctifs des téléchargements, des ajouts récents et des icônes audio Windows.
+Essais réels validés par le propriétaire. Publication en attente de son accord.
+
 Mis à jour le **5 décembre 2026** : **0.18.1** publiée (pochettes : plus de pochette de compilation
 prise par erreur, « Rechercher une autre pochette »), rien en cours. À tenir à jour à chaque version : ce qui vient de sortir, ce qui
 reste, ce qui n'a pas été vérifié.
