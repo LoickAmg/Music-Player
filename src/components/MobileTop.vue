@@ -77,8 +77,8 @@ const activity = useActivityStore();
   align-items: center;
   gap: var(--space-2);
   padding: calc(var(--safe-top) + 10px) 12px 10px;
-  background: linear-gradient(rgba(var(--bar-rgb), 0.96), rgba(var(--bar-rgb), 0.82));
-  backdrop-filter: blur(20px);
+  background: rgb(var(--bar-rgb));
+  border-bottom: 1px solid var(--separator);
 }
 .search {
   flex: 1;
@@ -89,7 +89,8 @@ const activity = useActivityStore();
   height: 38px;
   padding: 0 12px;
   border-radius: var(--radius);
-  background: rgba(80, 170, 255, 0.1);
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px var(--separator);
   color: var(--text-2);
 }
 .search input {

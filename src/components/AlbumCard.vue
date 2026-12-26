@@ -43,23 +43,21 @@ function play() {
   padding: 0;
   border: 0;
   background: none;
-  border-radius: 8px;
+  border-radius: var(--radius);
   transition: transform 0.25s var(--ease);
 }
-.cover:hover {
-  transform: translateY(-2px);
-}
-.cover:hover :deep(.art) {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+@media (hover: hover) {
+  .cover:hover { transform: translateY(-2px); }
+  .cover:hover :deep(.art) { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }
 }
 .play {
   position: absolute;
-  left: 10px;
+  right: 10px;
   bottom: 10px;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 0;
   background: var(--accent);
@@ -89,6 +87,7 @@ function play() {
   margin-top: 12px;
   font-size: 14px;
   font-weight: 650;
+  color: var(--text);
 }
 .artist {
   font-size: 12.5px;

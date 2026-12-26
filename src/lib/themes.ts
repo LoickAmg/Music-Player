@@ -46,6 +46,9 @@ export type FontRole = "ui" | "display" | "lyrics";
 export const DEFAULT_THEME_ID = "studio";
 
 export const BUILTIN_THEMES: Theme[] = [
+  { id: "maree", name: "Marée nocturne", colors: { bg: "#101d29", surface: "#1a2c3a", text: "#edf6f7", accent: "#65d6e8", accent2: "#8cabc2", sidebar: "#142330", bar: "#142330", text2: "#a6bdca" }, radius: 10, glow: 0.08, builtin: true },
+  { id: "soleil", name: "Signal solaire", colors: { bg: "#191916", surface: "#25251f", text: "#f5f1e5", accent: "#f4cb47", accent2: "#b6a477", sidebar: "#20201b", bar: "#20201b", text2: "#bfbbaa" }, radius: 8, glow: 0.08, builtin: true },
+  { id: "scene", name: "Rouge scène", colors: { bg: "#191719", surface: "#292326", text: "#f8f0ed", accent: "#ff655b", accent2: "#ba8f8b", sidebar: "#211b1e", bar: "#211b1e", text2: "#c6b4b5" }, radius: 8, glow: 0.08, builtin: true },
   { id: "studio", name: "Studio éditorial", colors: { bg: "#141719", surface: "#202629", text: "#f1f2ed", accent: "#38d9c0", accent2: "#9ab8b0", sidebar: "#191d20", bar: "#191d20", text2: "#aeb9b6" }, radius: 12, glow: 0.12, builtin: true },
   { id: "nuit", name: "Nuit bleue", colors: { bg: "#050d24", surface: "#0c1d45", text: "#eef5ff", accent: "#3aa8ff", accent2: "#3fe0ff" }, radius: 10, glow: 1, builtin: true },
   { id: "oled", name: "Noir OLED", colors: { bg: "#000000", surface: "#121214", text: "#f2f2f2", accent: "#5ac8fa" }, radius: 10, glow: 0.4, builtin: true },

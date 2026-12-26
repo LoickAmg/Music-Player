@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, inject, ref, watch } from "vue";
 import { formatCollection } from "@/lib/format";
 import { remembered } from "@/lib/remember";
@@ -229,7 +230,7 @@ const backLabel = "Artistes";
   <!-- Grille des artistes -->
   <div v-else class="page artists-index">
     <div class="index-head">
-      <h1 class="page-title">Artistes</h1>
+      <PageHeading eyebrow="Bibliothèque" title="Artistes" />
       <span class="muted count">{{ artists.length }}</span>
       <button v-if="library.tracks.length" type="button" class="pill pill-accent shuffle" @click="shuffleAll"><Icon name="shuffle" :size="15" /> Lecture aléatoire</button>
     </div>

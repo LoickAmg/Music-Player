@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, ref, watch } from "vue";
 import { normalize } from "@/lib/duplicates";
 import type { Artist, Track } from "@/lib/types";
@@ -86,7 +87,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 
 <template>
   <div class="page">
-    <h1 class="page-title">Résultats pour « {{ query }} »</h1>
+    <PageHeading eyebrow="Recherche" :title="`Résultats pour « ${query} »`" />
 
     <div class="tabs" role="tablist" aria-label="Filtrer les résultats">
       <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
@@ -107,7 +108,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
     <div v-if="tab === 'tout' && best" class="top">
       <section class="best-wrap">
         <h2>Meilleur résultat</h2>
-        <div class="best" role="button" tabindex="0" @click="best.kind === 'artiste' ? ui.go({ name: 'artists', artist: best.artist.name }) : playTracks(best.track)" @keydown.enter="playBest">
+        <div class="best">
+          <button type="button" class="best-open" @click="best.kind === 'artiste' ? ui.go({ name: 'artists', artist: best.artist.name }) : playTracks(best.track)">
           <div class="best-art" :class="{ round: best.kind === 'artiste' }">
             <ArtistAvatar v-if="best.kind === 'artiste'" :artist="best.artist" eager />
             <Artwork v-else :track="best.track" :radius="10" eager />
@@ -117,7 +119,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
             <span class="badge">{{ best.kind === "artiste" ? "Artiste" : "Morceau" }}</span>
             {{ best.kind === "artiste" ? plural(best.artist.tracks.length, "morceau", "morceaux") : best.track.artist }}
           </span>
-          <button type="button" class="best-play" :aria-label="best.kind === 'artiste' ? `Lire ${best.artist.name}` : `Lire ${best.track.title}`" @click.stop="playBest">
+          </button>
+          <button type="button" class="best-play" :aria-label="best.kind === 'artiste' ? `Lire ${best.artist.name}` : `Lire ${best.track.title}`" @click="playBest">
             <Icon name="play" :size="20" />
           </button>
         </div>
@@ -273,8 +276,17 @@ h2 {
   border-radius: 18px;
   background: linear-gradient(135deg, rgba(var(--fg-rgb), 0.09), rgba(var(--fg-rgb), 0.03));
   border: 1px solid rgba(var(--fg-rgb), 0.06);
-  cursor: pointer;
+  border-left: 3px solid var(--accent);
   transition: background 0.2s;
+}
+.best-open {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 44px 0 0;
+  border: 0;
+  background: none;
+  text-align: left;
 }
 .best:hover {
   background: linear-gradient(135deg, rgba(var(--fg-rgb), 0.13), rgba(var(--fg-rgb), 0.05));
@@ -327,7 +339,7 @@ h2 {
   transition: opacity 0.2s, transform 0.2s var(--ease);
 }
 .best:hover .best-play,
-.best:focus-visible .best-play {
+.best:focus-within .best-play {
   opacity: 1;
   transform: none;
 }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
+import EmptyState from "@/components/EmptyState.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import Artwork from "@/components/Artwork.vue";
 import { useLibraryStore } from "@/stores/library";
@@ -57,17 +59,9 @@ function clearTransfers() {
 
 <template>
   <div class="page">
-    <p class="activity-kicker">Suivi</p>
-    <h1 class="page-title">Activité</h1>
-    <p class="lead">
-      Envois, réceptions, téléchargements, recherches : tout continue si vous changez d'écran ou quittez l'appli. Sur téléphone,
-      la notification « en cours » montre l'avancement hors de l'appli.
-    </p>
+    <PageHeading eyebrow="Suivi" title="Activité" description="Suivez vos envois, téléchargements et recherches de pochettes au même endroit." />
 
-    <p v-if="!activity.hasHistory && !covers.progress && !share.interrupted.length" class="empty">
-      <Icon name="activity" :size="28" />
-      <span>Rien en cours pour l'instant.</span>
-    </p>
+    <EmptyState v-if="!activity.hasHistory && !covers.progress && !share.interrupted.length" icon="activity" title="Aucune activité pour le moment" description="Les opérations en cours et leurs bilans apparaîtront ici." />
 
     <section v-if="share.interrupted.length" class="block" aria-labelledby="act-stopped">
       <header><h2 id="act-stopped">Envois interrompus</h2></header>
@@ -189,6 +183,10 @@ function clearTransfers() {
 }
 .block {
   margin-bottom: var(--space-5, 28px);
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-elevated) 45%, transparent);
 }
 .block header {
   display: flex;
@@ -219,7 +217,7 @@ function clearTransfers() {
   gap: 4px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--bg-active);
+  background: var(--bg-hover);
 }
 .row-actions {
   display: flex;

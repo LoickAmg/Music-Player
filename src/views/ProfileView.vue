@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, ref } from "vue";
 import { type Crop, renderCrop } from "@/lib/imageCrop";
 import { applyIconSize, ICON_SIZE_KEY, ICON_SIZES, type IconSize } from "@/lib/profileIcon";
@@ -77,7 +78,7 @@ async function copyCode() {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Mon profil</h1>
+    <PageHeading eyebrow="Compte" title="Mon profil" />
 
     <section class="section-card head">
       <button type="button" class="avatar" :aria-label="profile.avatar ? 'Changer la photo de profil' : 'Choisir une photo de profil'" @click="imageInput?.click()">

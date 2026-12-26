@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, ref } from "vue";
 import { type CopyRequest, type DeviceInventory, invKey, type InvTrack } from "@/lib/devices";
 import { useDevicesStore } from "@/stores/devices";
@@ -135,7 +136,7 @@ function history(d: DeviceInventory): CopyRequest[] {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Mes appareils</h1>
+    <PageHeading eyebrow="Synchronisation" title="Mes appareils" />
     <p class="intro muted">Ce que vos autres appareils ont de plus que celui-ci, et la copie ici en un geste. Les morceaux copiés arrivent dans {{ receivedPlace }}, visibles aussi hors de l'appli.</p>
     <p class="intro muted small-note">
       <Icon name="refresh" :size="13" /> Sur le même Wi-Fi, la copie est directe et sans limite. Sinon elle passe par le relais chiffré, par lots d'environ 150 Mo

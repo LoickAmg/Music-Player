@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, reactive, ref } from "vue";
 import { api } from "@/lib/api";
 import { deleteAudioFiles } from "@/lib/androidMedia";
@@ -79,7 +80,7 @@ async function removeAll() {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Doublons</h1>
+    <PageHeading eyebrow="Bibliothèque" title="Doublons" />
     <p class="muted intro">
       Copies d'un même morceau (même titre, même artiste, même durée). La meilleure copie est proposée : format sans
       perte, pochette, étiquettes complètes. Les playlists et les titres aimés suivront la copie gardée.

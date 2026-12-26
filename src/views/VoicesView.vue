@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, ref } from "vue";
 import { dateFromName, voiceTitle } from "@/lib/audioKind";
 import { formatCollection, formatDuration } from "@/lib/format";
@@ -42,7 +43,7 @@ function openMenu(event: MouseEvent, t: Track) {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Vocaux</h1>
+    <PageHeading eyebrow="Bibliothèque" title="Vocaux" />
     <p class="page-sub">{{ formatCollection(rows.length, totalDuration).replace(/morceaux?/, rows.length > 1 ? "fichiers" : "fichier") }}</p>
 
     <div class="chips" role="tablist" aria-label="Type">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed } from "vue";
 import { formatCollection, formatDuration } from "@/lib/format";
 import { SORT_KEYS, SORTS, sortTracks, type SortKey } from "@/lib/trackSort";
@@ -66,11 +67,7 @@ function play(index: number) {
 
 <template>
   <div class="page">
-    <div class="top">
-      <div>
-        <h1 class="page-title">Morceaux</h1>
-        <p class="page-sub">{{ formatCollection(library.tracks.length, library.totalDuration) }}</p>
-      </div>
+    <PageHeading eyebrow="Bibliothèque" title="Morceaux" :description="formatCollection(library.tracks.length, library.totalDuration)">
       <div class="top-actions">
         <label class="sort">
           <span class="muted">Trier</span>
@@ -86,7 +83,7 @@ function play(index: number) {
           <Icon name="shuffle" :size="15" /> Tout en aléatoire
         </button>
       </div>
-    </div>
+    </PageHeading>
     <div class="header" role="row">
       <span />
       <button v-for="col in (['title', 'artist', 'album', 'duration'] as const)" :key="col" type="button" :class="[col, { on: sortKey === col }]" @click="sortBy(col)">

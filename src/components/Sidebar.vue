@@ -311,6 +311,7 @@ function newPlaylist() {
   background: var(--bg-hover);
 }
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -330,7 +331,16 @@ function newPlaylist() {
   background: var(--bg-active);
   color: var(--text);
   font-weight: 650;
-  box-shadow: inset 3px 0 0 var(--accent);
+}
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 65% 100%, 0 100%);
 }
 .ico {
   flex: none;

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.20.0",
+    "date": "2026-12-26",
+    "items": [
+      "Interface : navigation, titres et actions harmonisés dans toute l’application, sur ordinateur comme sur téléphone.",
+      "Albums et playlists : pochettes mises en valeur et commandes réorganisées pour les petits écrans.",
+      "Téléchargements, activité et réglages : dispositions et états plus clairs, avec des actions faciles à retrouver.",
+      "Personnalisation : palettes inspirées de la mer, du soleil et de la scène, en gardant vos thèmes et préférences."
+    ]
+  },
+  {
     "version": "0.19.0",
     "date": "2026-12-26",
     "items": [

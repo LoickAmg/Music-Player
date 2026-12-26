@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
+import EmptyState from "@/components/EmptyState.vue";
 import { useSelectionPool } from "@/lib/selection";
 import { useUiStore } from "@/stores/ui";
 import { computed } from "vue";
@@ -44,11 +46,7 @@ function play(index: number) {
 
 <template>
   <div class="page">
-    <div class="top">
-      <div>
-        <h1 class="page-title">Titres aimés</h1>
-        <p class="page-sub">{{ formatCollection(tracks.length, totalDuration) }}</p>
-      </div>
+    <PageHeading eyebrow="Collection" title="Titres aimés" :description="formatCollection(tracks.length, totalDuration)">
       <div v-if="tracks.length" class="top-actions">
         <button type="button" class="pill pill-ghost" :class="{ on: ui.selecting }" @click="ui.selecting ? ui.clearSelection() : ui.startSelection()">
           <Icon name="check" :size="15" /> {{ ui.selecting ? "Terminer" : "Sélectionner" }}
@@ -57,7 +55,7 @@ function play(index: number) {
           <Icon name="shuffle" :size="15" /> Tout en aléatoire
         </button>
       </div>
-    </div>
+    </PageHeading>
     <label v-if="tracks.length > 1" class="sort">
       <span class="muted">Trier</span>
       <select v-model="sortId" class="fieldbox" aria-label="Trier les titres aimés">
@@ -65,9 +63,7 @@ function play(index: number) {
         <option v-for="s in SORTS" :key="s.id" :value="s.id">{{ s.label }}</option>
       </select>
     </label>
-    <p v-if="!tracks.length" class="empty">
-      Aucun morceau aimé pour l'instant : touchez le cœur dans le menu d'un morceau (clic droit, ou « ⋯ »).
-    </p>
+    <EmptyState v-if="!tracks.length" icon="heart" title="Aucun titre aimé" description="Ajoutez un cœur depuis le menu d’un morceau pour le retrouver ici." />
     <VirtualList v-else :items="tracks" :row-height="52">
       <template #default="{ item, index }">
         <TrackRow :track="item" :index="index" striped @play="play(index)" />
