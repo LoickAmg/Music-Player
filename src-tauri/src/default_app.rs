@@ -38,7 +38,7 @@ pub fn take_pending() -> Option<String> {
 /// Inscrit l'appli auprès de Windows (compte courant, sans droits administrateur) puis ouvre
 /// sa page dans « Applications par défaut ».
 #[cfg(windows)]
-pub fn register_and_open_settings() -> Result<(), String> {
+pub fn register_and_open_settings(data_dir: &Path) -> Result<(), String> {
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
 
@@ -46,12 +46,16 @@ pub fn register_and_open_settings() -> Result<(), String> {
     const APP: &str = "Music Player";
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe = exe.to_string_lossy();
+    // Icone dediee aux fichiers audio.
+    std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
+    let icon = data_dir.join("audio-file.ico");
+    std::fs::write(&icon, include_bytes!("../icons/audio-file.ico")).map_err(|e| e.to_string())?;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let err = |e: std::io::Error| format!("Inscription auprès de Windows impossible : {e}");
 
     let (prog, _) = hkcu.create_subkey(format!(r"Software\Classes\{PROG_ID}")).map_err(err)?;
     prog.set_value("", &"Fichier audio").map_err(err)?;
-    prog.create_subkey("DefaultIcon").map_err(err)?.0.set_value("", &format!("\"{exe}\",0")).map_err(err)?;
+    prog.create_subkey("DefaultIcon").map_err(err)?.0.set_value("", &format!("\"{}\",0", icon.display())).map_err(err)?;
     prog.create_subkey(r"shell\open\command")
         .map_err(err)?
         .0
@@ -92,7 +96,7 @@ pub fn register_and_open_settings() -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-pub fn register_and_open_settings() -> Result<(), String> {
+pub fn register_and_open_settings(_data_dir: &Path) -> Result<(), String> {
     Err("Réglage disponible sur Windows et Android.".into())
 }
 

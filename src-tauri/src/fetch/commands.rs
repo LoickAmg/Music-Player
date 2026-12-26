@@ -228,6 +228,24 @@ fn drain_queue(
 
 /// spotDL d'abord ; yt-dlp s'il est absent, ne trouve rien ou se trompe de morceau.
 fn run_job(app: &tauri::AppHandle, wanted: &Wanted, cancel: &AtomicBool) -> Result<Track, JobError> {
+    let first = run_job_once(app, wanted, cancel);
+    if !matches!(&first, Err(JobError::Network(_) | JobError::Timeout)) {
+        return first;
+    }
+    // Un seul nouvel essai, avec une attente annulable.
+    for _ in 0..20 {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(JobError::Cancelled);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    if cancel.load(Ordering::Relaxed) {
+        return Err(JobError::Cancelled);
+    }
+    run_job_once(app, wanted, cancel)
+}
+
+fn run_job_once(app: &tauri::AppHandle, wanted: &Wanted, cancel: &AtomicBool) -> Result<Track, JobError> {
     let root = app
         .state::<AppState>()
         .library_root
@@ -251,6 +269,13 @@ fn run_job(app: &tauri::AppHandle, wanted: &Wanted, cancel: &AtomicBool) -> Resu
         yt_dlp(wanted)
     } else {
         match download_and_import(&SpotDlSource, wanted, &destination, cancel) {
+            Err(JobError::Network(detail)) if !cancel.load(Ordering::Relaxed) => {
+                match yt_dlp(wanted) {
+                    Ok(track) => Ok(track),
+                    Err(JobError::Cancelled) => Err(JobError::Cancelled),
+                    Err(_) => Err(JobError::Network(detail)),
+                }
+            },
             Err(JobError::NotFound | JobError::Failed(_) | JobError::ToolMissing(_)) if !cancel.load(Ordering::Relaxed) => yt_dlp(wanted),
             other => other,
         }

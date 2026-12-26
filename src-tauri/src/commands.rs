@@ -34,6 +34,41 @@ pub struct QueueView {
     pub repeat: RepeatMode,
 }
 
+// Les imports apparus après le début du scan doivent survivre à son résultat.
+fn preserve_new_imports(previous: &[Track], current: &[Track], scanned: &mut Vec<Track>) {
+    let previous_ids: std::collections::HashSet<&str> = previous.iter().map(|t| t.id.as_str()).collect();
+    let mut present: std::collections::HashSet<String> = scanned.iter().map(|t| t.id.clone()).collect();
+    for track in current.iter().filter(|t| !previous_ids.contains(t.id.as_str())) {
+        if present.insert(track.id.clone()) {
+            scanned.push(track.clone());
+        }
+    }
+}
+
+#[cfg(test)]
+mod scan_import_tests {
+    use super::{preserve_new_imports, Track};
+
+    fn track(id: &str) -> Track {
+        Track {
+            id: id.into(), path: format!("{id}.mp3"), title: id.into(),
+            artist: String::new(), album: String::new(), album_artist: String::new(),
+            track_no: None, disc_no: None, year: None, genre: None,
+            duration_secs: 180.0, has_cover: false, added_secs: 0, damage: None,
+        }
+    }
+
+    #[test]
+    fn keeps_concurrent_imports_without_restoring_removed_tracks_or_duplicates() {
+        let previous = vec![track("removed"), track("existing")];
+        let current = vec![track("removed"), track("existing"), track("new"), track("already-scanned")];
+        let mut scanned = vec![track("existing"), track("already-scanned")];
+        preserve_new_imports(&previous, &current, &mut scanned);
+        let ids: Vec<&str> = scanned.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(ids, ["existing", "already-scanned", "new"]);
+    }
+}
+
 fn start_playback(state: &State<AppState>, path: &str) -> Result<(), String> {
     let volume = *state.volume.locked();
     state.audio.play(path, volume)
@@ -121,16 +156,28 @@ pub fn run_scan(app: &AppHandle, root: &str) -> Result<Vec<Track>, String> {
     let mut tracks = library::scan_library_with_extras(Path::new(root), &extras, &previous, |done, total| {
         let _ = app.emit("scan-progress", ScanProgress { done, total });
     });
-    *state.library.locked() = tracks.clone();
-    *state.library_root.locked() = Some(root.to_string());
     // Pochettes gardées par l'appli (fichier qu'elle ne pouvait pas modifier) : toujours là.
     for track in tracks.iter_mut().filter(|t| !t.has_cover) {
         track.has_cover = library::has_kept_cover(&covers, &track.id);
     }
-    let _ = library::save_cache(&state.library_cache_path(), root, &tracks);
+    // Conserver les imports effectues pendant le scan.
+    {
+        let same_root = state.library_root.locked().as_deref() == Some(root);
+        let mut library = state.library.locked();
+        if same_root {
+            preserve_new_imports(&previous, &library, &mut tracks);
+        }
+        *library = tracks.clone();
+    }
+    *state.library_root.locked() = Some(root.to_string());
+    // Publier la bibliotheque courante, y compris les imports recents.
+    let current = state.library.locked();
+    let _ = library::save_cache(&state.library_cache_path(), root, &current);
+    let _ = app.emit("library-updated", &*current);
+    let result = current.clone();
+    drop(current);
     drop(done_guard);
-    let _ = app.emit("library-updated", &tracks);
-    Ok(tracks)
+    Ok(result)
 }
 
 #[tauri::command(async)]
@@ -1032,8 +1079,8 @@ pub fn take_opened_file() -> Option<String> {
 
 /// Windows : inscrit l'appli comme lecteur possible et ouvre « Applications par défaut ».
 #[tauri::command]
-pub fn make_default_player() -> Result<(), String> {
-    crate::default_app::register_and_open_settings()
+pub fn make_default_player(state: State<'_, AppState>) -> Result<(), String> {
+    crate::default_app::register_and_open_settings(&state.data_dir)
 }
 
 /// Retire les doublons choisis (corbeille sur ordinateur) ; playlists et titres aimés
