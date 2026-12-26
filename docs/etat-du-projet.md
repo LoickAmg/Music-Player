@@ -1,6 +1,12 @@
 # État du projet
 
-## Version 0.18.2 en préparation
+## Version 0.19.0
+
+Refonte Studio éditorial de l’interface, recherche de pochettes améliorée et suivi par morceau dans Activité.
+Compilation et 243 tests web réussis. Aperçu navigateur contrôlé sur ordinateur et téléphone.
+Les essais natifs et la recherche sur les fichiers réels restent à confirmer.
+
+## Version 0.18.2
 
 Correctifs des téléchargements, des ajouts récents et des icônes audio Windows.
 Essais réels validés par le propriétaire. Publication en attente de son accord.

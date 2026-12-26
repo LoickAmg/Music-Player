@@ -175,8 +175,7 @@ function toggleMute() {
   gap: 18px;
   height: 64px;
   padding: 0 18px;
-  background: rgba(6, 18, 48, 0.88);
-  backdrop-filter: blur(30px) saturate(1.8);
+  background: rgb(var(--bar-rgb));
   border-bottom: 1px solid var(--separator);
   position: relative;
   z-index: 5;
@@ -195,7 +194,8 @@ function toggleMute() {
 .icon-btn.play {
   width: 42px;
   height: 42px;
-  color: var(--text);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 .icon-btn.play:active,
 .icon-btn.big:active {

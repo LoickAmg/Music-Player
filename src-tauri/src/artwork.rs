@@ -126,9 +126,9 @@ fn album_fits(song: &Song, title: &str, artist: &str, album: Option<&str>) -> bo
 }
 
 /// Adresse de la pochette 600 × 600 du résultat qui correspond le mieux, ou `None`.
-fn best_artwork(songs: &[Song], title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<String> {
+fn artwork_candidates(songs: &[Song], title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Vec<String> {
     let wanted = TrackInfo { title, artist, duration_secs };
-    songs
+    let mut candidates: Vec<_> = songs
         .iter()
         .filter(|song| album_fits(song, title, artist, album))
         .filter_map(|song| {
@@ -138,11 +138,26 @@ fn best_artwork(songs: &[Song], title: &str, artist: &str, album: Option<&str>, 
                 artist: &song.artist_name,
                 duration_secs: song.track_time_millis.map(|ms| ms / 1000.0),
             };
-            let score = score_match(wanted, candidate);
+            let mut score = score_match(wanted, candidate);
+            // Certains catalogues omettent la durée. Sans elle, exiger une
+            // correspondance forte du titre et de l'artiste avant de retenir l'image.
+            if candidate.duration_secs.is_none_or(|d| !d.is_finite() || d <= 0.0) && !artist.trim().is_empty() {
+                let without_duration = score_match(TrackInfo { duration_secs: None, ..wanted }, candidate);
+                if without_duration.title_similarity >= 0.99 && without_duration.artist_similarity >= 0.9 {
+                    score = without_duration;
+                }
+            }
             score.accepted.then(|| (score.total, art.replace("100x100bb", SIZE)))
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, url)| url)
+        .collect();
+    candidates.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut seen = std::collections::HashSet::new();
+    candidates.into_iter().filter_map(|(_, url)| seen.insert(url.clone()).then_some(url)).collect()
+}
+
+#[cfg(test)]
+fn best_artwork(songs: &[Song], title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<String> {
+    artwork_candidates(songs, title, artist, album, duration_secs).into_iter().next()
 }
 
 /// Pochette officielle (JPEG) du morceau, ou `None` : pas de réseau, catalogues muets, ou aucun
@@ -158,8 +173,14 @@ pub fn album_art(title: &str, artist: &str, album: &str, duration_secs: Option<f
     let album = Some(album.trim()).filter(|a| !a.is_empty() && *a != UNKNOWN_ALBUM && !artist.is_empty());
     let term = format!("{artist} {title}").trim().to_string();
     let agent = agent();
-    let url = itunes_artwork(&agent, &term, title, artist, album, duration_secs).or_else(|| deezer_artwork(&agent, &term, title, artist, album, duration_secs))?;
-    download_image(&agent, &url)
+    // Une adresse trouvée peut être indisponible sur ce réseau. Essayer
+    // effectivement l'image avant de passer au catalogue suivant.
+    itunes_artwork(&agent, &term, title, artist, album, duration_secs)
+        .and_then(|urls| urls.into_iter().find_map(|url| download_image(&agent, &url)))
+        .or_else(|| {
+            deezer_artwork(&agent, &term, title, artist, album, duration_secs)
+                .and_then(|urls| urls.into_iter().find_map(|url| download_image(&agent, &url)))
+        })
 }
 
 /// Album trouvé dans un catalogue : nom, artiste, pochette.
@@ -232,11 +253,12 @@ pub fn album_cover(album: &str, artist: &str) -> Option<Vec<u8>> {
         let hits: Vec<AlbumHit> = body.data.into_iter().map(|d| AlbumHit { collection_name: d.title, artist_name: d.artist.name, artwork_url100: d.cover_big }).collect();
         best_album(&hits, album, artist)
     };
-    let url = itunes().or_else(deezer)?;
-    download_image(&agent, &url)
+    itunes()
+        .and_then(|url| download_image(&agent, &url))
+        .or_else(|| deezer().and_then(|url| download_image(&agent, &url)))
 }
 
-fn itunes_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<String> {
+fn itunes_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<Vec<String>> {
     let mut reply = agent
         .get(SEARCH)
         .header("User-Agent", USER_AGENT)
@@ -250,17 +272,17 @@ fn itunes_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, al
         return None;
     }
     let body: SearchReply = reply.body_mut().with_config().limit(2 * 1024 * 1024).read_json().ok()?;
-    best_artwork(&body.results, title, artist, album, duration_secs)
+    Some(artwork_candidates(&body.results, title, artist, album, duration_secs))
 }
 
-fn deezer_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<String> {
+fn deezer_artwork(agent: &ureq::Agent, term: &str, title: &str, artist: &str, album: Option<&str>, duration_secs: Option<f64>) -> Option<Vec<String>> {
     let mut reply = agent.get(DEEZER).header("User-Agent", USER_AGENT).query("q", term).query("limit", "15").call().ok()?;
     if reply.status().as_u16() != 200 {
         return None;
     }
     let body: DeezerReply = reply.body_mut().with_config().limit(2 * 1024 * 1024).read_json().ok()?;
     let songs: Vec<Song> = body.data.iter().map(Song::from).collect();
-    best_artwork(&songs, title, artist, album, duration_secs)
+    Some(artwork_candidates(&songs, title, artist, album, duration_secs))
 }
 
 fn download_image(agent: &ureq::Agent, url: &str) -> Option<Vec<u8>> {
@@ -349,6 +371,32 @@ mod tests {
     fn ignores_results_without_artwork() {
         let json = r#"{"results":[{"trackName":"Blinding Lights","artistName":"The Weeknd","trackTimeMillis":200040}]}"#;
         assert_eq!(best_artwork(&songs(json), "Blinding Lights", "The Weeknd", None, Some(200.0)), None);
+    }
+
+    #[test]
+    fn accepts_missing_catalogue_duration_only_with_strong_identity() {
+        let results = songs(r#"{"results":[
+            {"trackName":"Blinding Lights","artistName":"The Weeknd","collectionName":"After Hours","artworkUrl100":"https://example/one/100x100bb.jpg"},
+            {"trackName":"Blinding Lights","artistName":"Someone Else","collectionName":"After Hours","artworkUrl100":"https://example/wrong.jpg"},
+            {"trackName":"Blinding Lights (Remix)","artistName":"The Weeknd","collectionName":"After Hours","artworkUrl100":"https://example/remix.jpg"}
+        ]}"#);
+        assert_eq!(
+            artwork_candidates(&results, "Blinding Lights", "The Weeknd", Some("After Hours"), Some(200.0)),
+            vec!["https://example/one/600x600bb.jpg"]
+        );
+    }
+
+    #[test]
+    fn returns_distinct_matching_images_in_score_order() {
+        let results = songs(r#"{"results":[
+            {"trackName":"Blinding Lights","artistName":"The Weeknd","trackTimeMillis":200000,"artworkUrl100":"https://example/one/100x100bb.jpg"},
+            {"trackName":"Blinding Lights","artistName":"The Weeknd","trackTimeMillis":200000,"artworkUrl100":"https://example/one/100x100bb.jpg"},
+            {"trackName":"Blinding Lights","artistName":"The Weeknd","artworkUrl100":"https://example/two/100x100bb.jpg"}
+        ]}"#);
+        assert_eq!(
+            artwork_candidates(&results, "Blinding Lights", "The Weeknd", None, Some(200.0)),
+            vec!["https://example/one/600x600bb.jpg", "https://example/two/600x600bb.jpg"]
+        );
     }
 
     #[test]

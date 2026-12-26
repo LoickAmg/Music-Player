@@ -88,8 +88,8 @@ function active(route: Route) {
   margin: 8px 8px 0;
   padding: 7px 8px;
   border-radius: 12px;
-  background: linear-gradient(120deg, rgba(31, 107, 255, 0.28), rgba(63, 224, 255, 0.12));
-  box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.18);
+  background: var(--bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--separator);
   overflow: hidden;
 }
 .mini-art {

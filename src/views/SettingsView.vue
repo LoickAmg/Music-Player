@@ -194,6 +194,9 @@ const shortcuts = [
           <Icon name="image" :size="15" />
           {{ backfilling ? (backfillProgress?.total ? `Recherche… ${backfillProgress.done}/${backfillProgress.total} · ${backfillProgress.found} trouvée${backfillProgress.found > 1 ? "s" : ""}` : "Recherche…") : `Retrouver ${missingCovers} pochette${missingCovers > 1 ? "s" : ""} manquante${missingCovers > 1 ? "s" : ""}` }}
         </button>
+        <button v-if="covers.running || covers.results.length" type="button" class="pill pill-ghost" @click="ui.go({ name: 'activity' })">
+          <Icon name="activity" :size="15" /> Détail des pochettes
+        </button>
       </div>
       <p v-if="library.error" class="error">{{ library.error }}</p>
       <label class="toggle">

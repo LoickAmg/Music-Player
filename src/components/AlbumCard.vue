@@ -17,12 +17,14 @@ function play() {
 
 <template>
   <div class="album-card">
-    <button type="button" class="cover" :aria-label="`Ouvrir ${album.title}`" @click="ui.go({ name: 'album', key: album.key })">
-      <Artwork :track="album.coverTrack" :label="album.title" :radius="8" />
-      <span class="play" role="button" :aria-label="`Lire ${album.title}`" @click.stop="play">
+    <div class="cover-wrap">
+      <button type="button" class="cover" :aria-label="`Ouvrir ${album.title}`" @click="ui.go({ name: 'album', key: album.key })">
+        <Artwork :track="album.coverTrack" :label="album.title" :radius="12" />
+      </button>
+      <button type="button" class="play" :aria-label="`Lire ${album.title}`" @click="play">
         <Icon name="play" :size="16" />
-      </span>
-    </button>
+      </button>
+    </div>
     <button type="button" class="title" @click="ui.go({ name: 'album', key: album.key })">{{ album.title }}</button>
     <button type="button" class="artist" @click="ui.go({ name: 'artists', artist: album.artist })">{{ album.artist }}</button>
   </div>
@@ -34,6 +36,7 @@ function play() {
   flex-direction: column;
   min-width: 0;
 }
+.cover-wrap { position: relative; }
 .cover {
   position: relative;
   width: 100%;
@@ -58,14 +61,14 @@ function play() {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(5, 16, 44, 0.72);
-  backdrop-filter: blur(10px);
-  color: #fff;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
   opacity: 0;
   transform: scale(0.9);
   transition: opacity 0.2s, transform 0.2s var(--ease), background 0.2s;
 }
-.cover:hover .play {
+.cover-wrap:hover .play, .cover-wrap:focus-within .play {
   opacity: 1;
   transform: none;
 }
@@ -83,9 +86,9 @@ function play() {
   text-overflow: ellipsis;
 }
 .title {
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 500;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 650;
 }
 .artist {
   font-size: 12.5px;
@@ -93,5 +96,8 @@ function play() {
 }
 .artist:hover {
   text-decoration: underline;
+}
+@media (hover: none) {
+  .play { opacity: 1; transform: none; }
 }
 </style>
