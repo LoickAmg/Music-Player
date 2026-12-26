@@ -45,6 +45,10 @@ function newPlaylist() {
 
 <template>
   <aside class="sidebar">
+    <div class="brand" aria-label="Music Player">
+      <span class="brand-mark"><Icon name="note" :size="20" /></span>
+      <span>Music Player</span>
+    </div>
     <label class="search fieldbox">
       <Icon name="search" :size="15" />
       <input
@@ -68,6 +72,7 @@ function newPlaylist() {
         type="button"
         class="nav-item"
         :class="{ active: ui.route.name === item.name }"
+        :aria-current="ui.route.name === item.name ? 'page' : undefined"
         @click="ui.go({ name: item.name })"
       >
         <Icon :name="item.icon" :size="17" class="ico" />
@@ -186,15 +191,36 @@ function newPlaylist() {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow-y: auto;
   padding: 14px 10px 10px;
-  background: linear-gradient(180deg, #06122f 0%, #040b20 100%);
+  background: var(--bg-sidebar);
   border-right: 1px solid var(--separator);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 18px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  flex: none;
+}
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .search {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 30px;
+  height: 36px;
   padding: 0 9px;
   margin: 0 4px 18px;
   border-radius: 7px;
@@ -220,6 +246,7 @@ function newPlaylist() {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  flex-shrink: 0;
   margin-bottom: 18px;
 }
 .badge {
@@ -253,7 +280,7 @@ function newPlaylist() {
 }
 .playlists {
   flex: 1;
-  min-height: 0;
+  min-height: 64px;
   overflow-y: auto;
 }
 .section-title {
@@ -287,10 +314,10 @@ function newPlaylist() {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 30px;
+  height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: none;
   text-align: left;
   font-size: 13.5px;
@@ -301,11 +328,15 @@ function newPlaylist() {
 }
 .nav-item.active {
   background: var(--bg-active);
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .ico {
   flex: none;
-  color: var(--accent);
+  color: var(--text-2);
 }
+.nav-item.active .ico { color: var(--accent); }
 .pl-thumb {
   flex: none;
   width: 20px;
@@ -322,6 +353,7 @@ function newPlaylist() {
 }
 .foot {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: 6px;
   padding-top: 8px;

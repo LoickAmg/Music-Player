@@ -5,6 +5,25 @@ Référence des jetons et des composants de l'interface. Les jetons vivent dans
 redéfinissent une partie (couleurs, polices, style des boutons). Un nouveau composant
 utilise ces jetons plutôt que des valeurs écrites en dur.
 
+## Direction visuelle — Studio éditorial
+
+Le lecteur privilégie les pochettes et les titres. Les surfaces restent sobres, les
+actions principales utilisent l'accent et les séparateurs délimitent les listes.
+La navigation latérale affiche la section active. Sur téléphone, les onglets et le
+mini-lecteur restent accessibles en bas de l'écran.
+
+Le thème intégré **Studio éditorial** associe un fond anthracite `#141719`, une surface
+`#202629`, un texte ivoire `#f1f2ed` et un accent turquoise `#38d9c0`. Il est proposé
+par défaut lors d'une nouvelle installation. Un thème déjà choisi est conservé.
+Les couleurs des pochettes restent propres aux fichiers et les thèmes personnalisés
+continuent de piloter les jetons.
+
+Les titres de page utilisent une taille adaptable de 30 à 46 px sur ordinateur.
+Les informations secondaires utilisent `--text-2`. Les actions disposent d'un état
+de focus visible et les commandes de lecture restent accessibles au clavier.
+Les animations décoratives continues sont évitées dans les listes et les bannières.
+Les préférences de mouvement réduit restent prioritaires.
+
 ## Couleurs
 
 | Jeton | Rôle |

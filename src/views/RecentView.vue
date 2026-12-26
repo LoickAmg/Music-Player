@@ -9,6 +9,7 @@ import FriendAvatar from "@/components/FriendAvatar.vue";
 import { useFriendsStore } from "@/stores/friends";
 import { useBaladeurStore } from "@/stores/baladeur";
 import TrackRow from "@/components/TrackRow.vue";
+import Artwork from "@/components/Artwork.vue";
 import { type SharedTrack, useShareStore } from "@/stores/share";
 import type { Track } from "@/lib/types";
 
@@ -22,6 +23,7 @@ const baladeur = useBaladeurStore();
 // Les vrais ajouts récents, piste par piste : un album bucketé par sa piste la plus
 // récente montrait tout un album ancien dès qu'un seul morceau y était ajouté ou retouché.
 const recentTracks = computed(() => [...library.tracks].sort((a, b) => b.added_secs - a.added_secs).slice(0, 60));
+const featured = computed(() => recentTracks.value[0] ?? null);
 
 // Sons reçus ou envoyés : à portée de main, sans avoir à les chercher.
 function sharedTracks(direction: SharedTrack["direction"]) {
@@ -45,7 +47,25 @@ function play(index: number) {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Ajouts récents</h1>
+    <header class="recent-heading">
+      <p class="eyebrow">Bibliothèque</p>
+      <h1 class="page-title">Ajouts récents</h1>
+      <p class="intro">Les derniers morceaux de votre bibliothèque.</p>
+    </header>
+    <section v-if="featured" class="featured" aria-label="Dernier ajout">
+      <div class="featured-art"><Artwork :track="featured" :radius="10" eager /></div>
+      <div class="featured-info">
+        <p class="eyebrow">Dernier ajout</p>
+        <h2>{{ featured.title }}</h2>
+        <p class="featured-artist">{{ featured.artist }}<template v-if="featured.album && featured.album !== 'Album inconnu'"> · {{ featured.album }}</template></p>
+        <button type="button" class="pill pill-accent" @click="play(0)"><Icon name="play" :size="16" /> Écouter</button>
+      </div>
+    </section>
+    <div v-else class="empty-library">
+      <Icon name="songs" :size="26" />
+      <div><strong>Votre bibliothèque est vide</strong><p>Ajoutez des morceaux pour les retrouver ici.</p></div>
+      <button type="button" class="pill pill-ghost" @click="ui.go({ name: 'download' })">Télécharger</button>
+    </div>
     <RecapBanner />
     <!-- Accès rapides (téléphone, lot 0.13.0) : ce qui ne s'atteignait que par les Réglages. -->
     <div v-if="ui.isMobile" class="quick">
@@ -120,6 +140,47 @@ function play(index: number) {
 </template>
 
 <style scoped>
+.recent-heading { margin-bottom: 26px; }
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.recent-heading .page-title { margin: 0 0 6px; }
+.intro, .featured-artist, .empty-library p { margin: 0; color: var(--text-2); }
+.featured, .empty-library {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 3vw, 36px);
+  padding: clamp(18px, 2.5vw, 32px);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+}
+.featured { margin-bottom: 28px; }
+.featured-art { width: clamp(120px, 17vw, 210px); flex: none; }
+.featured-info { min-width: 0; }
+.featured-info h2 {
+  margin: 0 0 6px;
+  font-size: clamp(23px, 2.6vw, 36px);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.featured-info .pill { margin-top: 18px; }
+.empty-library { margin-bottom: 28px; gap: 14px; flex-wrap: wrap; }
+.empty-library > svg { color: var(--accent); }
+.empty-library .pill { margin-left: auto; }
+@media (max-width: 600px) {
+  .recent-heading { margin-bottom: 18px; }
+  .featured { align-items: flex-start; gap: 14px; padding: 14px; }
+  .featured-art { width: clamp(88px, 28vw, 130px); }
+  .featured-info .pill { margin-top: 10px; }
+  .featured-info .eyebrow { margin-bottom: 4px; }
+}
 section {
   margin-bottom: 34px;
 }

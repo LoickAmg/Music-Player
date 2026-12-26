@@ -143,7 +143,8 @@ async function toggleLike() {
   grid-template-columns: 32px minmax(0, 1fr) 56px 28px 32px;
 }
 .track-row.striped {
-  background: rgba(var(--fg-rgb), 0.025);
+  background: transparent;
+  box-shadow: inset 0 -1px 0 var(--separator);
 }
 .track-row:hover,
 .track-row:focus-visible {

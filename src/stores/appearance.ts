@@ -62,7 +62,7 @@ export function defaultAppearance(): AppearanceSettings {
     customFonts: [],
     lyricsScale: 1,
     followArtwork: false,
-    buttons: { shape: "round", style: "gradient" },
+    buttons: { shape: "round", style: "flat" },
     fields: { shape: "round", style: "filled" },
     icons: "classic",
     profile: { name: "", avatar: null },
@@ -215,7 +215,7 @@ export const useAppearanceStore = defineStore("appearance", {
       const s = this.settings;
       const theme = this.effectiveTheme;
       // Thème d'origine en sombre : la feuille de style s'applique telle quelle.
-      const original = theme.id === DEFAULT_THEME_ID && theme === this.theme && !this.light;
+      const original = theme.id === "nuit" && theme === this.theme && !this.light;
       const vars: Record<string, string> = original ? {} : themeVariables(theme);
       if (s.followArtwork) {
         const fallback = vars["--accent"] ?? "#3aa8ff";

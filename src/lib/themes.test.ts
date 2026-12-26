@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_THEMES, contrast, isLight, parseHex, parseThemeFile, themeFile, themeVariables, withScheme } from "./themes";
+import { BUILTIN_THEMES, DEFAULT_THEME_ID, contrast, isLight, parseHex, parseThemeFile, themeFile, themeVariables, withScheme } from "./themes";
 
 describe("thèmes", () => {
+  it("propose Studio éditorial par défaut et conserve Nuit bleue", () => {
+    const studio = BUILTIN_THEMES.find((t) => t.id === DEFAULT_THEME_ID)!;
+    expect(studio.id).toBe("studio");
+    expect(themeVariables(studio)["--accent"]).toBe("#38d9c0");
+    expect(themeVariables(studio)["--home-bg"]).toBe("#141719");
+    expect(BUILTIN_THEMES.find((t) => t.id === "nuit")?.colors.accent).toBe("#3aa8ff");
+  });
   it("dérive toutes les variables, voiles foncés sur thème clair", () => {
     const papier = BUILTIN_THEMES.find((t) => t.id === "papier")!;
     const neon = BUILTIN_THEMES.find((t) => t.id === "neon")!;

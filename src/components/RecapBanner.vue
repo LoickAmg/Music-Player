@@ -58,7 +58,6 @@ const storyRecap = computed(() => (story.value ? buildRecap(listening.music, sto
 <template>
   <div v-if="listening.loaded">
     <section v-if="offer && !hidden" class="banner">
-      <div class="glow" aria-hidden="true" />
       <div class="text">
         <p class="eyebrow"><Icon name="sparkle" :size="14" /> Rétrospective</p>
         <p class="title">{{ offer.title }}</p>
@@ -89,21 +88,10 @@ const storyRecap = computed(() => (story.value ? buildRecap(listening.music, sto
   gap: var(--space-4);
   margin-bottom: 22px;
   padding: 20px 22px;
-  border-radius: 18px;
-  color: #fff;
-  background: linear-gradient(120deg, #6d3cff, #ff4fa3 60%, #ffb04f);
-  box-shadow: 0 16px 40px rgba(109, 60, 255, 0.3);
-}
-.glow {
-  position: absolute;
-  inset: -40%;
-  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.35), transparent 40%);
-  animation: sweep 9s ease-in-out infinite alternate;
-}
-@keyframes sweep {
-  to {
-    transform: translate(30%, 10%);
-  }
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: linear-gradient(110deg, var(--bg-elevated), color-mix(in srgb, var(--accent) 12%, var(--bg-elevated)));
 }
 .text {
   position: relative;
@@ -119,17 +107,17 @@ const storyRecap = computed(() => (story.value ? buildRecap(listening.music, sto
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  opacity: 0.9;
+  color: var(--accent);
 }
 .title {
   margin: 6px 0 4px;
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.15;
 }
 .sub {
   margin: 0;
-  opacity: 0.9;
+  color: var(--text-2);
   font-size: 14px;
 }
 .buttons {
@@ -139,18 +127,18 @@ const storyRecap = computed(() => (story.value ? buildRecap(listening.music, sto
 }
 .go {
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   padding: 10px 18px;
-  background: #fff;
-  color: #2a1250;
-  font-weight: 800;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
 }
 .later {
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: var(--radius-pill);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
   background: none;
-  color: #fff;
+  color: var(--text-2);
   font-weight: 700;
 }
 .shortcut {
@@ -167,10 +155,5 @@ const storyRecap = computed(() => (story.value ? buildRecap(listening.music, sto
 }
 .shortcut:hover {
   background: rgba(var(--fg-rgb), 0.12);
-}
-@media (prefers-reduced-motion: reduce) {
-  .glow {
-    animation: none;
-  }
 }
 </style>

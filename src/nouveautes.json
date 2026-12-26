@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.19.0",
+    "date": "2026-12-26",
+    "items": [
+      "Interface : nouvelle présentation de la bibliothèque, du lecteur et de la navigation. Le thème Studio éditorial est disponible dans la personnalisation.",
+      "Pochettes : recherche améliorée avec davantage de possibilités de retrouver une image.",
+      "Activité : suivez les morceaux concernés et le résultat de chaque recherche de pochette."
+    ]
+  },
+  {
     "version": "0.18.2",
     "date": "2026-12-26",
     "items": [

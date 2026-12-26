@@ -57,6 +57,7 @@ function clearTransfers() {
 
 <template>
   <div class="page">
+    <p class="activity-kicker">Suivi</p>
     <h1 class="page-title">Activité</h1>
     <p class="lead">
       Envois, réceptions, téléchargements, recherches : tout continue si vous changez d'écran ou quittez l'appli. Sur téléphone,
@@ -167,6 +168,14 @@ function clearTransfers() {
 </template>
 
 <style scoped>
+.activity-kicker {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 .lead {
   margin: 0 0 var(--space-4);
   color: var(--text-2);
@@ -190,7 +199,8 @@ function clearTransfers() {
 }
 .block h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 19px;
+  letter-spacing: -0.025em;
 }
 .rows {
   display: grid;

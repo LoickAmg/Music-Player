@@ -43,9 +43,10 @@ export interface Theme {
 
 export type FontRole = "ui" | "display" | "lyrics";
 
-export const DEFAULT_THEME_ID = "nuit";
+export const DEFAULT_THEME_ID = "studio";
 
 export const BUILTIN_THEMES: Theme[] = [
+  { id: "studio", name: "Studio éditorial", colors: { bg: "#141719", surface: "#202629", text: "#f1f2ed", accent: "#38d9c0", accent2: "#9ab8b0", sidebar: "#191d20", bar: "#191d20", text2: "#aeb9b6" }, radius: 12, glow: 0.12, builtin: true },
   { id: "nuit", name: "Nuit bleue", colors: { bg: "#050d24", surface: "#0c1d45", text: "#eef5ff", accent: "#3aa8ff", accent2: "#3fe0ff" }, radius: 10, glow: 1, builtin: true },
   { id: "oled", name: "Noir OLED", colors: { bg: "#000000", surface: "#121214", text: "#f2f2f2", accent: "#5ac8fa" }, radius: 10, glow: 0.4, builtin: true },
   { id: "neon", name: "Néon", colors: { bg: "#0b0614", surface: "#1b0f30", text: "#f6ecff", accent: "#ff2fd6", accent2: "#00f0ff" }, radius: 6, glow: 1, fonts: { display: "orbitron", lyrics: "oxanium" }, builtin: true },
@@ -154,7 +155,7 @@ export function themeVariables(theme: Theme): Record<string, string> {
     "--glow": glow.toFixed(2),
     "--shadow": light ? "0 10px 30px rgba(40, 30, 20, 0.16)" : "0 10px 30px rgba(0, 0, 0, 0.45)",
     ...advancedVariables(theme.colors),
-    "--home-bg": [
+    "--home-bg": theme.id === "studio" && !light ? hex(bg) : [
       `radial-gradient(ellipse 70% 50% at 90% -5%, ${rgba(accent, 0.42 * glow)}, transparent 70%)`,
       `radial-gradient(ellipse 55% 45% at 0% 105%, ${rgba(accent2, 0.16 * glow)}, transparent 70%)`,
       `linear-gradient(165deg, ${hex(mix(bg, accent, light ? 0.06 : 0.12))} 0%, ${hex(bg)} 45%, ${hex(mix(bg, black, light ? 0.02 : 0.35))} 100%)`,
