@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, ref } from "vue";
 import { type SharedTrack, useShareStore } from "@/stores/share";
 import { useLibraryStore } from "@/stores/library";
@@ -63,7 +64,7 @@ function play(s: SharedTrack) {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Sons partagés</h1>
+    <PageHeading eyebrow="Communauté" title="Sons partagés" />
     <div class="filters" role="tablist" aria-label="Filtrer les sons partagés">
       <button v-for="f in FILTERS" :key="f.id" type="button" role="tab" :aria-selected="filter === f.id" :class="{ on: filter === f.id }" @click="filter = f.id">
         {{ f.label }} <span class="count">{{ counts[f.id] }}</span>

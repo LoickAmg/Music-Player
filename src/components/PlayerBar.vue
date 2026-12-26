@@ -170,7 +170,7 @@ function toggleMute() {
 }
 .player-bar {
   display: grid;
-  grid-template-columns: 1fr minmax(380px, 560px) 1fr;
+  grid-template-columns: minmax(170px, 1fr) minmax(240px, 560px) minmax(170px, 1fr);
   align-items: center;
   gap: 18px;
   height: 64px;
@@ -215,7 +215,7 @@ function toggleMute() {
   display: flex;
   align-items: stretch;
   height: 48px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: rgba(var(--fg-rgb), 0.06);
   box-shadow: inset 0 0 0 0.5px rgba(var(--fg-rgb), 0.08);
   overflow: hidden;

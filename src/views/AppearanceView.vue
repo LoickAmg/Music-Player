@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { type ArtStyle, useVisualsStore, type VinylColor, type VisualColors } from "@/stores/visuals";
 import { computed, onMounted, ref } from "vue";
 import { renderCrop, type Crop } from "@/lib/imageCrop";
@@ -420,7 +421,7 @@ const VINYL_COLORS: { id: VinylColor; label: string }[] = [
 <template>
   <div class="page appearance">
     <div class="head">
-      <h1 class="page-title">Personnalisation</h1>
+      <PageHeading eyebrow="Réglages" title="Personnalisation" />
       <button type="button" class="pill pill-ghost" @click="resetAll">Réinitialiser</button>
     </div>
 

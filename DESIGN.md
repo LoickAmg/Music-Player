@@ -7,6 +7,26 @@ utilise ces jetons plutôt que des valeurs écrites en dur.
 
 ## Direction visuelle — Studio éditorial
 
+La composition privilégie les axes d’alignement, les titres expressifs et une couleur
+d’accent réservée aux actions et états actifs. Les formes obliques apparaissent dans
+les aperçus de palettes et les repères de navigation. Elles accompagnent la lecture.
+Les références de direction sont les palettes aquatiques de Persona 3, les contrastes
+solaires de Persona 4 et le rouge et noir de Persona 5. Les éléments graphiques et les
+libellés de Music Player restent originaux.
+
+Les réglages proposent quatre palettes directement accessibles. Sur grand écran,
+une navigation latérale indique la section courante. Sur petit écran, un sélecteur
+reste accessible pendant le défilement. Le même contenu et les mêmes actions sont
+conservés sur les plateformes prises en charge.
+
+Les transitions restent courtes et le mode de mouvement réduit est respecté.
+
+Les en-têtes de collection et de suivi utilisent `PageHeading.vue` avec une catégorie,
+un titre, une description facultative et des actions. Sur petit écran, les actions
+passent sous le titre. `EmptyState.vue` présente les états vides avec une explication
+et, si utile, une action directe. Les pages d’album et de playlist conservent la
+pochette comme élément principal et adaptent leurs commandes à la largeur disponible.
+
 Le lecteur privilégie les pochettes et les titres. Les surfaces restent sobres, les
 actions principales utilisent l'accent et les séparateurs délimitent les listes.
 La navigation latérale affiche la section active. Sur téléphone, les onglets et le

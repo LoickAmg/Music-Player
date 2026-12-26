@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getVersion } from "@tauri-apps/api/app";
 import { RELEASES } from "@/lib/whatsNew";
@@ -9,6 +10,7 @@ import Equalizer from "@/components/Equalizer.vue";
 import Immersive from "@/components/Immersive.vue";
 import OutputDevices from "@/components/OutputDevices.vue";
 import { useCoversStore } from "@/stores/covers";
+import { useAppearanceStore } from "@/stores/appearance";
 import { useLibraryStore } from "@/stores/library";
 import { useLyricsStore } from "@/stores/lyrics";
 import { usePlaylistsStore } from "@/stores/playlists";
@@ -31,6 +33,61 @@ const updater = useUpdaterStore();
 const playlists = usePlaylistsStore();
 const share = useShareStore();
 const ui = useUiStore();
+const appearance = useAppearanceStore();
+const signatureThemes = computed(() => ["studio", "maree", "soleil", "scene"].flatMap((id) => {
+  const theme = appearance.themes.find((item) => item.id === id);
+  return theme ? [theme] : [];
+}));
+const settingsRoot = ref<HTMLElement | null>(null);
+const activeGroup = ref("personnalisation");
+const groups = [
+  { id: "personnalisation", label: "Personnalisation", icon: "brush" },
+  { id: "bibliotheque", label: "Bibliothèque", icon: "folder" },
+  { id: "partage", label: "Partage", icon: "share" },
+  { id: "mises-a-jour", label: "Application", icon: "refresh" },
+  { id: "affichage", label: "Affichage", icon: "brush" },
+  { id: "sortie-audio", label: "Audio", icon: "volume" },
+  { id: "paroles", label: "Paroles", icon: "lyrics" },
+  { id: "raccourcis", label: "Raccourcis", icon: "settings" },
+  { id: "a-propos", label: "À propos", icon: "note" },
+];
+let settingsScroller: HTMLElement | null = null;
+let scrollFrame = 0;
+function updateGroup() {
+  if (!settingsScroller) return;
+  const compact = window.matchMedia("(max-width: 900px), (pointer: coarse) and (max-width: 1100px)").matches;
+  const top = settingsScroller.getBoundingClientRect().top + (compact ? 150 : 90);
+  let current = groups[0].id;
+  for (const group of groups) {
+    const section = document.getElementById(group.id);
+    if (section && section.getBoundingClientRect().top <= top) current = group.id;
+  }
+  if (settingsScroller.scrollTop > 0 && settingsScroller.scrollTop + settingsScroller.clientHeight >= settingsScroller.scrollHeight - 2) {
+    current = groups[groups.length - 1].id;
+  }
+  activeGroup.value = current;
+}
+function onSettingsScroll() {
+  if (scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    updateGroup();
+  });
+}
+function jumpTo(id: string) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  section.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+}
+onMounted(() => {
+  settingsScroller = settingsRoot.value?.closest(".content") as HTMLElement | null;
+  settingsScroller?.addEventListener("scroll", onSettingsScroll, { passive: true });
+  updateGroup();
+});
+onBeforeUnmount(() => {
+  settingsScroller?.removeEventListener("scroll", onSettingsScroll);
+  if (scrollFrame) cancelAnimationFrame(scrollFrame);
+});
 
 const modelMo = computed(() => Math.round((lyrics.model?.bytes ?? 80_500_000) / 1_000_000));
 onMounted(() => void lyrics.refreshModel());
@@ -147,27 +204,44 @@ const shortcuts = [
 </script>
 
 <template>
-  <div class="page settings">
-    <h1 class="page-title">Réglages</h1>
+  <div ref="settingsRoot" class="page settings">
+    <div class="settings-heading">
+      <PageHeading eyebrow="Préférences" title="Réglages" description="Configurez votre bibliothèque et votre expérience d’écoute." />
+    </div>
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="Sections des réglages">
+        <button v-for="group in groups" :key="group.id" type="button" :class="{ active: activeGroup === group.id }"
+          :aria-current="activeGroup === group.id ? 'location' : undefined" @click="jumpTo(group.id)">
+          <Icon :name="group.icon" :size="17" /> {{ group.label }}
+        </button>
+      </nav>
+      <label class="settings-select">
+        <span>Section</span>
+        <select aria-label="Section des réglages" :value="activeGroup" @change="jumpTo(($event.target as HTMLSelectElement).value)">
+          <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.label }}</option>
+        </select>
+      </label>
+      <div class="settings-content">
 
-    <button type="button" class="feedback-card" @click="ui.feedback = true">
-      <Icon name="lyrics" :size="20" />
-      <span>
-        <strong>Un avis ?</strong>
-        <small>Un problème, une idée, une suggestion : écrivez-moi, captures d'écran comprises.</small>
-      </span>
-      <span class="chev" aria-hidden="true">›</span>
-    </button>
-
-    <section class="section-card custom-card">
+    <section id="personnalisation" class="section-card custom-card">
       <h2><Icon name="brush" :size="17" /> Personnalisation</h2>
-      <p class="muted">Thèmes et couleurs, polices de l'interface, des titres et des paroles, taille des paroles. Jaquettes de playlists : bouton « Personnaliser » de chaque playlist.</p>
+      <p class="muted">Choisissez une palette pour l’interface. Les autres thèmes, polices et réglages sont disponibles dans la personnalisation.</p>
+      <div class="theme-choices" role="group" aria-label="Palettes de l’interface">
+        <button v-for="theme in signatureThemes" :key="theme.id" type="button" class="theme-choice"
+          :class="{ selected: appearance.settings.themeId === theme.id }" :aria-pressed="appearance.settings.themeId === theme.id"
+          @click="appearance.selectTheme(theme.id)">
+          <span class="theme-swatch" aria-hidden="true" :style="{ '--swatch-bg': theme.colors.bg, '--swatch-surface': theme.colors.surface, '--swatch-accent': theme.colors.accent }" />
+          <span>{{ theme.name }}</span>
+          <Icon v-if="appearance.settings.themeId === theme.id" name="check" :size="15" />
+        </button>
+      </div>
+      <p class="theme-current">Thème actuel · {{ appearance.theme.name }}</p>
       <div class="actions">
         <button type="button" class="pill pill-accent" @click="ui.go({ name: 'appearance' })">Ouvrir la personnalisation</button>
       </div>
     </section>
 
-    <section class="section-card">
+    <section id="bibliotheque" class="section-card">
       <h2><Icon name="folder" :size="17" /> Bibliothèque</h2>
       <p class="path">{{ library.root ?? "Aucun dossier choisi" }}</p>
       <p class="muted">
@@ -227,7 +301,7 @@ const shortcuts = [
       </div>
     </section>
 
-    <section class="section-card">
+    <section id="partage" class="section-card">
       <h2><Icon name="share" :size="17" /> Partage</h2>
       <p class="muted">
         Un morceau ou une playlist se partage depuis son menu (« Partager ») : à un appareil voisin sur le même Wi-Fi, à distance
@@ -275,7 +349,7 @@ const shortcuts = [
     <LockScreenSection />
     <BackupSection />
 
-    <section class="section-card">
+    <section id="mises-a-jour" class="section-card">
       <h2><Icon name="refresh" :size="17" /> Mises à jour</h2>
       <p>
         <button type="button" class="pill pill-ghost" @click="ui.whatsNew = { title: 'Nouveautés', releases: RELEASES }">
@@ -310,7 +384,7 @@ const shortcuts = [
       </div>
     </section>
 
-    <section class="section-card">
+    <section id="affichage" class="section-card">
       <h2><Icon name="brush" :size="17" /> Affichage</h2>
       <div class="presets">
         <button
@@ -335,12 +409,12 @@ const shortcuts = [
       </p>
     </section>
 
-    <section v-if="!onAndroid" class="section-card">
+    <section v-if="!onAndroid" id="sortie-audio" class="section-card">
       <h2><Icon name="volume" :size="17" /> Sortie audio</h2>
       <OutputDevices />
     </section>
 
-    <section class="section-card">
+    <section :id="onAndroid ? 'sortie-audio' : 'egaliseur'" class="section-card">
       <h2><Icon name="eq" :size="17" /> Égaliseur</h2>
       <Equalizer />
     </section>
@@ -350,7 +424,7 @@ const shortcuts = [
       <Immersive />
     </section>
 
-    <section class="section-card">
+    <section id="paroles" class="section-card">
       <h2><Icon name="lyrics" :size="17" /> Paroles</h2>
       <label class="toggle">
         <input type="checkbox" :checked="lyrics.allowOnline" @change="lyrics.setAllowOnline(($event.target as HTMLInputElement).checked)" />
@@ -377,7 +451,7 @@ const shortcuts = [
       <p v-if="lyrics.installError" class="error">{{ lyrics.installError }}</p>
     </section>
 
-    <section class="section-card">
+    <section id="raccourcis" class="section-card">
       <h2>Raccourcis clavier</h2>
       <dl class="keys">
         <template v-for="[k, v] in shortcuts" :key="k">
@@ -387,7 +461,7 @@ const shortcuts = [
       </dl>
     </section>
 
-    <section class="section-card">
+    <section id="a-propos" class="section-card">
       <h2>À propos</h2>
       <p class="muted small">
         Music Player — lecteur de musique local : la plupart des formats audio (ffmpeg en appoint), paroles
@@ -396,6 +470,13 @@ const shortcuts = [
       <button type="button" class="pill pill-ghost" @click="showLegal = true">Mentions légales et confidentialité</button>
     </section>
 
+    <button type="button" class="feedback-card" @click="ui.feedback = true">
+      <Icon name="lyrics" :size="20" />
+      <span><strong>Un avis ?</strong><small>Envoyez une idée ou signalez un problème.</small></span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>
+      </div>
+    </div>
     <LegalDialog v-if="showLegal" @close="showLegal = false" />
     <AdminAccess />
   </div>
@@ -433,7 +514,155 @@ const shortcuts = [
   color: var(--text-2);
 }
 .settings {
-  max-width: 760px;
+  max-width: 1480px;
+  margin: 0 auto;
+}
+.settings-heading {
+  position: relative;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--separator);
+}
+.settings-heading :deep(.page-heading) { margin-bottom: 0; }
+.settings-heading::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 54px;
+  height: 3px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+}
+.settings-kicker {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.settings-heading .page-title { margin: 0 0 8px; }
+.settings-heading .page-title::after { display: none; }
+.settings-description { margin: 0; color: var(--text-2); font-size: 15px; }
+.settings-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 44px);
+}
+.settings-nav {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 550;
+}
+.settings-nav button:hover { background: var(--bg-hover); color: var(--text); }
+.settings-nav button.active {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+  font-weight: 650;
+}
+.settings-nav button.active svg { color: var(--accent); }
+.settings-content { min-width: 0; max-width: 1000px; }
+.settings-select { display: none; }
+.settings-content .section-card {
+  scroll-margin-top: 24px;
+  margin-bottom: 12px;
+  padding: clamp(18px, 2vw, 28px);
+  background: var(--bg-elevated);
+  box-shadow: none;
+  border: 1px solid var(--separator);
+}
+.settings-content .section-card > h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+.settings-content .section-card > h2 svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+.custom-card { border-left: 3px solid var(--accent) !important; }
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+.theme-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+}
+.theme-choice.selected { border-color: var(--accent); background: var(--accent-soft); }
+.theme-choice > svg { color: var(--accent); }
+.theme-swatch {
+  display: block;
+  width: 100%;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(115deg, var(--swatch-bg) 0 52%, var(--swatch-surface) 52% 78%, var(--swatch-accent) 78%);
+}
+.theme-current { margin: 6px 0 0; color: var(--text-2); font-size: 12px; }
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1100px) {
+  .settings-layout { display: block; }
+  .settings-heading { margin-bottom: 16px; padding-bottom: 16px; }
+  .settings-nav { display: none; }
+  .settings-select {
+    position: sticky;
+    top: calc(var(--safe-top) + 60px);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    background: var(--bg-content);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .settings-select select {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    color: var(--text);
+  }
+  .settings-content { max-width: none; }
+  .theme-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-content .section-card { scroll-margin-top: calc(var(--safe-top) + 120px); }
 }
 .path {
   margin: 0 0 2px;

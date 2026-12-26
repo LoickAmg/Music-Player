@@ -156,13 +156,13 @@ select option:checked {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  height: 34px;
+  min-height: 36px;
   padding: 0 18px;
   border: 0;
   border-radius: 8px;
   font-weight: 600;
   font-size: 13px;
-  transition: filter 0.15s, transform 0.15s var(--ease), background 0.15s;
+  transition: filter 0.15s, transform 0.15s var(--ease), background-color 0.15s;
 }
 .pill:active {
   transform: scale(0.97);
@@ -180,8 +180,9 @@ select option:checked {
   filter: brightness(1.08);
 }
 .pill-ghost {
-  background: var(--bg-active);
-  color: var(--accent);
+  background: rgba(var(--fg-rgb), 0.055);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--separator);
 }
 .pill-ghost:hover {
   background: rgba(var(--fg-rgb), 0.14);
@@ -246,18 +247,27 @@ select option:checked {
 .page-title {
   margin: 4px 0 26px;
   font-family: var(--font-display);
-  font-size: clamp(30px, 3.3vw, 46px);
+  font-size: clamp(32px, 3.3vw, 50px);
   font-weight: 700;
   letter-spacing: -0.045em;
   line-height: 1.08;
+}
+.page-title::after {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 3px;
+  margin-top: 10px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
 }
 /* Carte d'une section de réglages (Réglages, fichiers illisibles, sauvegarde…). */
 .section-card {
   margin-bottom: 16px;
   padding: 20px 24px;
   border-radius: var(--radius-lg);
-  background: rgba(var(--fg-rgb), 0.04);
-  box-shadow: inset 0 0 0 0.5px var(--separator);
+  background: var(--bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--separator);
 }
 .section-card > h2 {
   display: flex;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, onMounted, ref } from "vue";
 import Artwork from "@/components/Artwork.vue";
 import Icon from "@/components/Icon.vue";
@@ -75,11 +76,7 @@ function playTop() {
 
 <template>
   <div class="page stats">
-    <header class="top">
-      <div>
-        <p class="eyebrow">Mon écoute</p>
-        <h1 class="page-title">{{ title }}</h1>
-      </div>
+    <PageHeading eyebrow="Mon écoute" :title="title">
       <div class="controls">
         <div class="seg" role="group" aria-label="Période">
           <button type="button" :class="{ on: kind === 'month' }" @click="setKind('month')">Mois</button>
@@ -91,7 +88,7 @@ function playTop() {
           <button type="button" class="icon-btn" aria-label="Période suivante" :disabled="isCurrent" @click="period = nextPeriod(period)"><Icon name="next" :size="15" /></button>
         </template>
       </div>
-    </header>
+    </PageHeading>
 
     <div v-if="!listening.loaded" class="empty"><span class="spinner" /> Lecture du journal d'écoute…</div>
 
@@ -240,7 +237,7 @@ function playTop() {
 }
 .seg button.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .card {
   padding: 18px 20px;

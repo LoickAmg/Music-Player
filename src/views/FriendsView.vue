@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { shareText } from "@/lib/androidMedia";
 import { normalize } from "@/lib/duplicates";
@@ -139,7 +140,7 @@ function relation(code: string): "ami" | "attente" | null {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Proches</h1>
+    <PageHeading eyebrow="Communauté" title="Proches" />
 
     <!-- Pas encore activé -->
     <section v-if="!friends.enabled" class="card intro">

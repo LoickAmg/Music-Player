@@ -616,9 +616,7 @@ onBeforeUnmount(() => {
 }
 /* Hors accueil : un halo discret aux couleurs de la pochette en cours. */
 .content.ambient {
-  background:
-    radial-gradient(ellipse 90% 55% at 50% -12%, color-mix(in srgb, var(--amb-primary) 34%, transparent), transparent 72%),
-    radial-gradient(ellipse 50% 40% at 100% 0%, color-mix(in srgb, var(--amb-secondary) 18%, transparent), transparent 70%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amb-primary) 10%, transparent), transparent 280px);
 }
 /* Accueil : palette de Persona 3 Reload (bleu nuit, bleu électrique, cyan), couleurs seulement. */
 /* Thème d'origine : palette de Persona 3 Reload. Thème personnalisé : son propre fond. */

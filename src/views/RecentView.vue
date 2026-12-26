@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import RecapBanner from "@/components/RecapBanner.vue";
 import { computed } from "vue";
 import { useLibraryStore } from "@/stores/library";
@@ -47,11 +48,7 @@ function play(index: number) {
 
 <template>
   <div class="page">
-    <header class="recent-heading">
-      <p class="eyebrow">Bibliothèque</p>
-      <h1 class="page-title">Ajouts récents</h1>
-      <p class="intro">Les derniers morceaux de votre bibliothèque.</p>
-    </header>
+    <PageHeading eyebrow="Bibliothèque" title="Ajouts récents" description="Les derniers morceaux de votre bibliothèque." />
     <section v-if="featured" class="featured" aria-label="Dernier ajout">
       <div class="featured-art"><Artwork :track="featured" :radius="10" eager /></div>
       <div class="featured-info">
@@ -150,6 +147,7 @@ function play(index: number) {
   text-transform: uppercase;
 }
 .recent-heading .page-title { margin: 0 0 6px; }
+.recent-heading .page-title::after { display: none; }
 .intro, .featured-artist, .empty-library p { margin: 0; color: var(--text-2); }
 .featured, .empty-library {
   display: flex;
@@ -160,9 +158,28 @@ function play(index: number) {
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
 }
-.featured { margin-bottom: 28px; }
-.featured-art { width: clamp(120px, 17vw, 210px); flex: none; }
+.featured {
+  position: relative;
+  overflow: hidden;
+  justify-content: space-between;
+  margin-bottom: 28px;
+  background: linear-gradient(110deg, var(--bg-elevated) 42%, color-mix(in srgb, var(--accent) 13%, var(--bg-elevated)));
+}
+.featured::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 5px;
+  height: 100%;
+  background: var(--accent);
+  clip-path: polygon(65% 0, 100% 0, 100% 100%, 0 100%);
+}
+.featured-art { width: clamp(120px, 17vw, 220px); flex: none; }
 .featured-info { min-width: 0; }
+@media (min-width: 601px) {
+  .featured-info { order: -1; }
+}
 .featured-info h2 {
   margin: 0 0 6px;
   font-size: clamp(23px, 2.6vw, 36px);
@@ -176,7 +193,8 @@ function play(index: number) {
 .empty-library .pill { margin-left: auto; }
 @media (max-width: 600px) {
   .recent-heading { margin-bottom: 18px; }
-  .featured { align-items: flex-start; gap: 14px; padding: 14px; }
+  .featured { align-items: flex-start; justify-content: flex-start; gap: 14px; padding: 14px; }
+  .featured::before { display: none; }
   .featured-art { width: clamp(88px, 28vw, 130px); }
   .featured-info .pill { margin-top: 10px; }
   .featured-info .eyebrow { margin-bottom: 4px; }

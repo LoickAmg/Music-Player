@@ -192,8 +192,12 @@ function share() {
 .hero {
   display: flex;
   align-items: flex-end;
-  gap: 28px;
+  gap: clamp(20px, 3vw, 40px);
   margin-bottom: 28px;
+  padding: clamp(18px, 2.5vw, 32px);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(115deg, var(--bg-elevated), color-mix(in srgb, var(--accent) 9%, var(--bg-content)));
 }
 .cover {
   position: relative;
@@ -226,15 +230,15 @@ function share() {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--accent);
 }
 h1,
 .title-input {
   margin: 4px 0 4px;
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: clamp(30px, 4vw, 56px);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.045em;
 }
 h1 {
   cursor: text;
@@ -249,6 +253,7 @@ h1 {
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 16px;
@@ -271,22 +276,25 @@ h1 {
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1100px) {
   .hero {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: var(--space-4);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    text-align: left;
+    gap: 14px;
+    padding: 14px;
   }
   .hero .actions {
-    justify-content: center;
+    justify-content: flex-start;
     flex-wrap: wrap;
   }
+  .info { flex: 1 1 130px; }
   .art,
   .cover {
-    width: min(64vw, 260px);
+    width: clamp(90px, 25vw, 150px);
   }
   h1,
   .title-input {
-    font-size: 24px;
+    font-size: clamp(23px, 5vw, 34px);
   }
 }
 </style>

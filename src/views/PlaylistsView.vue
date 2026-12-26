@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
+import EmptyState from "@/components/EmptyState.vue";
 import { computed, ref } from "vue";
 import type { Playlist } from "@/lib/types";
 import { useFavoritesStore } from "@/stores/favorites";
@@ -35,7 +37,7 @@ function present(p: Playlist): number {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Playlists</h1>
+    <PageHeading eyebrow="Collection" title="Playlists" />
     <!-- Créer, envoyer, recevoir, importer : quatre actions de même poids, rangées en tuiles
          égales sur téléphone (la rangée débordait de l'écran, avis du 05/12). -->
     <div class="actions" role="toolbar" aria-label="Actions sur les playlists">
@@ -71,10 +73,9 @@ function present(p: Playlist): number {
         <span class="count">{{ present(p) }} morceau{{ present(p) > 1 ? "x" : "" }}</span>
       </button>
     </div>
-    <div v-if="!playlists.items.length" class="empty">
-      <p>Aucune playlist pour l'instant.</p>
-      <p class="muted">Crée-en une ici, ou via « … » sur n'importe quel morceau → « Ajouter à une playlist ».</p>
-    </div>
+    <EmptyState v-if="!playlists.items.length" icon="playlist" title="Créez votre première playlist" description="Regroupez vos morceaux ici ou depuis le menu d’un titre.">
+      <button type="button" class="pill pill-accent" @click="ui.playlistDialog = { mode: 'create' }">Créer une playlist</button>
+    </EmptyState>
   </div>
 </template>
 

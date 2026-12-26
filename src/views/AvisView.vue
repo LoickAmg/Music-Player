@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { AvisItem } from "@/lib/friendsApi";
 import { AVIS_KINDS, useAvisStore } from "@/stores/avis";
@@ -29,7 +30,7 @@ async function remove(a: AvisItem) {
 
 <template>
   <div class="page">
-    <h1 class="page-title">Avis reçus</h1>
+    <PageHeading eyebrow="Communauté" title="Avis reçus" />
     <p class="page-sub">{{ avis.fresh }} nouveau{{ avis.fresh > 1 ? "x" : "" }} · {{ avis.items.length }} en tout</p>
 
     <div class="top">

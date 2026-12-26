@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeading from "@/components/PageHeading.vue";
 import { computed, onMounted, ref } from "vue";
 import { api } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
@@ -164,9 +165,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="page">
-    <h1 class="page-title">Télécharger</h1>
-    <p class="page-sub">Un lien ou une recherche : le morceau arrive dans la bibliothèque.</p>
+  <div class="page download-page">
+    <PageHeading eyebrow="Bibliothèque" title="Télécharger" description="Ajoutez un morceau à partir d’un lien ou d’une recherche." />
 
       <form class="card form" @submit.prevent="onEnter">
         <label class="field">
@@ -247,6 +247,36 @@ async function submit() {
 </template>
 
 <style scoped>
+.download-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 270px);
+  gap: 16px 20px;
+  align-content: start;
+  align-items: start;
+}
+.download-page > :deep(.page-heading) { grid-column: 1 / -1; margin-bottom: 4px; }
+.download-page > .card { grid-column: 1 / -1; margin-top: 0; }
+.download-page > .form {
+  grid-column: 1;
+  grid-row: 2;
+  padding: clamp(18px, 2.5vw, 30px);
+  border: 1px solid var(--separator);
+  background: var(--bg-elevated);
+}
+.download-page > .tools {
+  grid-column: 2;
+  grid-row: 2;
+  border: 1px solid var(--separator);
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.field > span { font-weight: 600; }
+.field input:focus-visible, .field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 850px) {
+  .download-page { display: block; }
+  .download-page > :deep(.page-heading) { margin-bottom: 20px; }
+  .download-page > .card { margin-top: 12px; }
+}
 .card {
   margin-top: var(--space-3);
   padding: var(--space-4);
