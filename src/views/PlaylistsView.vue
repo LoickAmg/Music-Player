@@ -61,14 +61,14 @@ function present(p: Playlist): number {
     <div class="grid">
       <button v-if="!picking" type="button" class="card" @click="ui.go({ name: 'favorites' })">
         <span class="liked-cover">
-          <PlaylistCover name="Titres aimés" theme="aurora" :styling="{ showName: false, pattern: 'none' }" :radius="10" />
+          <PlaylistCover name="Titres aimés" theme="aurora" :styling="{ showName: false, pattern: 'none' }" />
           <Icon name="heart" :size="44" class="heart" style="--icon-fill: currentColor" />
         </span>
         <span class="name">Titres aimés</span>
         <span class="count">{{ liked }} morceau{{ liked > 1 ? "x" : "" }}</span>
       </button>
       <button v-for="p in playlists.items" :key="p.id" type="button" class="card" :class="{ pickable: picking }" @click="openPlaylist(p)">
-        <PlaylistCover :name="p.name" :theme="p.theme" :styling="p.style" :track-ids="p.track_ids" :radius="10" />
+        <PlaylistCover :name="p.name" :theme="p.theme" :styling="p.style" :track-ids="p.track_ids" />
         <span class="name">{{ p.name }}</span>
         <span class="count">{{ present(p) }} morceau{{ present(p) > 1 ? "x" : "" }}</span>
       </button>

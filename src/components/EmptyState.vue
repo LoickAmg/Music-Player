@@ -23,6 +23,7 @@ defineProps<{ icon: string; title: string; description: string }>();
   border: 1px solid var(--separator);
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--bg-elevated) 55%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 68%, transparent);
 }
 .state-icon {
   display: grid;
@@ -35,7 +36,7 @@ defineProps<{ icon: string; title: string; description: string }>();
   color: var(--accent);
 }
 .state-copy { min-width: 0; }
-h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; line-height: 1.3; }
 p { margin: 5px 0 0; color: var(--text-2); max-width: 58ch; line-height: 1.5; }
 .state-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 @media (max-width: 480px) {

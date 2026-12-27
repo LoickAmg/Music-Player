@@ -8,8 +8,8 @@ import Icon from "./Icon.vue";
 // Pochette chargée seulement quand elle entre à l'écran ; à défaut, un dégradé stable
 // calculé à partir du nom (comme les albums sans pochette d'Apple Music).
 const props = withDefaults(
-  defineProps<{ track: Track | null; label?: string; radius?: number; eager?: boolean }>(),
-  { label: "", radius: 6, eager: false },
+  defineProps<{ track: Track | null; label?: string; eager?: boolean }>(),
+  { label: "", eager: false },
 );
 
 const root = ref<HTMLElement | null>(null);
@@ -62,9 +62,9 @@ const fallback = computed(() => {
 </script>
 
 <template>
-  <div ref="root" class="art" :style="{ borderRadius: `${radius}px`, background: fallback }">
+  <div ref="root" class="art" :style="{ background: fallback }" :role="label ? 'img' : undefined" :aria-label="label || undefined">
     <Icon v-if="!src" name="note" :size="28" class="glyph" />
-    <img v-if="src" :src="src" alt="" draggable="false" :class="{ loaded }" @load="loaded = true" @error="src = null" />
+    <img v-if="src" :src="src" alt="" :loading="eager ? 'eager' : 'lazy'" decoding="async" draggable="false" :class="{ loaded }" @load="loaded = true" @error="src = null" />
   </div>
 </template>
 
@@ -77,6 +77,7 @@ const fallback = computed(() => {
 .art {
   position: relative;
   overflow: hidden;
+  border-radius: 0;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
 }
 .glyph {
@@ -98,6 +99,7 @@ img {
   left: 0;
   width: 100%;
   height: 100%;
+  display: block;
   object-fit: cover;
   opacity: 0;
   transition: opacity 0.35s var(--ease);

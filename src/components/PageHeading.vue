@@ -21,8 +21,9 @@ defineProps<{ eyebrow: string; title: string; description?: string }>();
   flex-wrap: wrap;
   gap: 16px 24px;
   margin-bottom: clamp(20px, 2.5vw, 32px);
+  min-width: 0;
 }
-.heading-copy { min-width: 0; }
+.heading-copy { min-width: 0; flex: 1; }
 .heading-category {
   display: flex;
   align-items: center;
@@ -57,6 +58,9 @@ defineProps<{ eyebrow: string; title: string; description?: string }>();
   line-height: 1.5;
 }
 .heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (hover: hover) {
+  .heading-actions :deep(.pill:hover:not(:active)) { transform: translateY(-1px); }
+}
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1100px) {
   .page-heading { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 22px; }
   .page-title { font-size: clamp(32px, 6vw, 42px); }

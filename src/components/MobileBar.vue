@@ -41,12 +41,14 @@ function active(route: Route) {
 
 <template>
   <div class="mobile-bar">
-    <div v-if="track" class="mini" role="button" tabindex="0" aria-label="Afficher « À l'écoute »" @click="ui.openNowPlaying()">
-      <Artwork :track="track" :radius="6" eager class="mini-art" />
-      <div class="mini-text">
-        <span class="t">{{ track.title }}</span>
-        <span class="a">{{ track.artist }}</span>
-      </div>
+    <div v-if="track" class="mini">
+      <button type="button" class="mini-open" aria-label="Afficher « À l'écoute »" @click="ui.openNowPlaying()">
+        <Artwork :track="track" eager class="mini-art" />
+        <span class="mini-text">
+          <span class="t">{{ track.title }}</span>
+          <span class="a">{{ track.artist }}</span>
+        </span>
+      </button>
       <button type="button" class="mini-btn" :aria-label="player.isPaused ? 'Lire' : 'Pause'" @click.stop="player.togglePlayPause()">
         <Icon :name="player.isPaused ? 'play' : 'pause'" :size="24" />
       </button>
@@ -59,7 +61,7 @@ function active(route: Route) {
       <span ref="progress" class="mini-progress" />
     </div>
     <nav class="tabs" aria-label="Navigation">
-      <button v-for="t in TABS" :key="t.route.name" type="button" class="tab" :class="{ on: active(t.route) }" @click="ui.go(t.route)">
+      <button v-for="t in TABS" :key="t.route.name" type="button" class="tab" :class="{ on: active(t.route) }" :aria-current="active(t.route) ? 'page' : undefined" @click="ui.go(t.route)">
         <Icon :name="t.icon" :size="21" />
         <span>{{ t.label }}</span>
         <b v-if="t.route.name === 'friends' && pending" class="tab-badge">{{ pending }}</b>
@@ -95,6 +97,18 @@ function active(route: Route) {
 .mini-art {
   width: 42px;
   flex: none;
+}
+.mini-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
 }
 .mini-text {
   flex: 1;
@@ -151,13 +165,16 @@ function active(route: Route) {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: 6px 0 4px;
+  min-height: 48px;
+  padding: 5px 0 4px;
   border: 0;
   background: none;
   color: var(--text-3);
   font-size: 11px;
   font-weight: 600;
+  transition: color 150ms var(--ease), transform 150ms var(--ease);
 }
+.tab:active { transform: scale(0.94); }
 .tab {
   position: relative;
 }

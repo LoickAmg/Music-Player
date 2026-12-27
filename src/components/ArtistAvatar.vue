@@ -36,7 +36,7 @@ const hue = computed(() => hueFor(props.artist.name));
 <template>
   <div class="artist-avatar" :class="{ mosaic: covers.length === 4 }" :style="{ '--h': hue }" role="img" :aria-label="`Portrait de ${artist.name}`">
     <template v-if="covers.length">
-      <Artwork v-for="t in covers" :key="t.id" :track="t" :radius="0" :eager="eager" />
+      <Artwork v-for="t in covers" :key="t.id" :track="t" :eager="eager" />
     </template>
     <span v-else class="initials">{{ initials }}</span>
   </div>

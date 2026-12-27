@@ -542,7 +542,7 @@ onBeforeUnmount(() => {
               <div v-else-if="screen.kind === 'now'" class="now">
                 <template v-if="track">
                   <div class="now-top">
-                    <div class="cover"><Artwork :track="track" :radius="4" eager /></div>
+                    <div class="cover"><Artwork :track="track" eager /></div>
                     <div class="now-text">
                       <div ref="titleBox" class="now-title" :class="{ marquee }"><span>{{ track.title }}</span><span v-if="marquee" aria-hidden="true">{{ track.title }}</span></div>
                       <div class="now-artist">{{ track.artist }}</div>

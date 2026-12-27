@@ -176,7 +176,7 @@ const backLabel = "Artistes";
           <li v-for="(x, i) in top5" :key="x.track.id">
             <button type="button" class="top-row" @click="player.playQueue(top5.map((y) => y.track.id), x.track.id)">
               <span class="rank">{{ i + 1 }}</span>
-              <span class="top-cover"><Artwork :track="x.track" :radius="6" /></span>
+              <span class="top-cover"><Artwork :track="x.track" /></span>
               <span class="top-text"><strong>{{ x.track.title }}</strong><small>{{ x.track.album }}</small></span>
               <span class="plays">{{ x.plays }} écoute{{ x.plays > 1 ? "s" : "" }}</span>
             </button>
@@ -198,7 +198,7 @@ const backLabel = "Artistes";
         <ul v-else class="album-list">
           <li v-for="album in selected.albums" :key="album.key">
             <button type="button" class="album-row" @click="ui.go({ name: 'album', key: album.key })">
-              <span class="al-cover"><Artwork :track="album.coverTrack" :label="album.title" :radius="6" /></span>
+              <span class="al-cover"><Artwork :track="album.coverTrack" :label="album.title" /></span>
               <span class="al-text"><strong>{{ album.title }}</strong><small>{{ album.year ?? "Année inconnue" }} · {{ album.tracks.length }} morceau{{ album.tracks.length > 1 ? "x" : "" }}</small></span>
               <Icon name="play" :size="16" class="al-play" />
             </button>

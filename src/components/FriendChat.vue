@@ -390,7 +390,7 @@ const liveTrack = computed(() => (live.value ? matcher.value.find({ title: live.
                 <template v-if="r.line.piece?.type === 'morceau'">
                 <div class="card">
                   <div class="cover">
-                    <Artwork :track="localTrack(r.line.piece, r.line) ?? null" :label="r.line.piece.titre" :radius="8" />
+                    <Artwork :track="localTrack(r.line.piece, r.line) ?? null" :label="r.line.piece.titre" />
                   </div>
                   <div class="card-text">
                     <strong>{{ r.line.piece.titre }}</strong>
@@ -487,14 +487,14 @@ const liveTrack = computed(() => (live.value ? matcher.value.find({ title: live.
               <button type="button" class="icon-btn" aria-label="Fermer" @click="attachOpen = false"><Icon name="close" :size="16" /></button>
             </div>
             <button v-if="player.currentTrack" type="button" class="option" :class="{ picked: isPicked(player.currentTrack!) }" :aria-pressed="isPicked(player.currentTrack!)" @click="attachTrack(player.currentTrack!)">
-              <span class="option-cover"><Artwork :track="player.currentTrack" :radius="6" eager /></span>
+              <span class="option-cover"><Artwork :track="player.currentTrack" eager /></span>
               <span class="option-text"><strong>Ce que j'écoute</strong><small>{{ player.currentTrack.title }} · {{ player.currentTrack.artist }}</small></span>
               <Icon v-if="isPicked(player.currentTrack!)" class="tick" name="check" :size="16" />
             </button>
             <input v-model="query" class="fieldbox search" type="search" placeholder="Chercher un morceau à envoyer…" aria-label="Chercher un morceau à envoyer" />
             <div v-if="results.length" class="results">
               <button v-for="t in results" :key="t.id" type="button" class="option" :class="{ picked: isPicked(t) }" :aria-pressed="isPicked(t)" @click="attachTrack(t)">
-                <span class="option-cover"><Artwork :track="t" :radius="6" /></span>
+                <span class="option-cover"><Artwork :track="t" /></span>
                 <span class="option-text"><strong>{{ t.title }}</strong><small>{{ t.artist }}</small></span>
                 <Icon v-if="isPicked(t)" class="tick" name="check" :size="16" />
               </button>
@@ -518,7 +518,7 @@ const liveTrack = computed(() => (live.value ? matcher.value.find({ title: live.
 
           <div v-if="piece" class="attached">
             <span class="attached-cover">
-              <Artwork v-if="pieceTrack" :track="pieceTrack" :radius="5" eager />
+              <Artwork v-if="pieceTrack" :track="pieceTrack" eager />
               <Icon v-else name="playlist" :size="16" />
             </span>
             <span class="attached-text">

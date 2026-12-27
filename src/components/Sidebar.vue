@@ -45,10 +45,6 @@ function newPlaylist() {
 
 <template>
   <aside class="sidebar">
-    <div class="brand" aria-label="Music Player">
-      <span class="brand-mark"><Icon name="note" :size="20" /></span>
-      <span>Music Player</span>
-    </div>
     <label class="search fieldbox">
       <Icon name="search" :size="15" />
       <input
@@ -64,6 +60,7 @@ function newPlaylist() {
       />
     </label>
 
+    <div class="sidebar-main">
     <nav class="section" aria-label="Bibliothèque">
       <p class="section-title">Bibliothèque</p>
       <button
@@ -77,16 +74,6 @@ function newPlaylist() {
       >
         <Icon :name="item.icon" :size="17" class="ico" />
         {{ item.label }}
-      </button>
-      <button
-        v-if="library.voices.length"
-        type="button"
-        class="nav-item"
-        :class="{ active: ui.route.name === 'voices' }"
-        @click="ui.go({ name: 'voices' })"
-      >
-        <Icon name="mic" :size="17" class="ico" />
-        Vocaux
       </button>
     </nav>
 
@@ -114,11 +101,12 @@ function newPlaylist() {
           <span class="friend-track">{{ x.status.playing ? "♪ " : "❚❚ " }}{{ x.status.title }}</span>
         </span>
       </button>
-      <button type="button" class="nav-item" :class="{ active: ui.route.name === 'friends' }" @click="ui.go({ name: 'friends' })">
+      <button type="button" class="nav-item" :class="{ active: ui.route.name === 'friends' }" :aria-current="ui.route.name === 'friends' ? 'page' : undefined" @click="ui.go({ name: 'friends' })">
         <Icon name="user" :size="17" class="ico" />
         {{ friends.enabled ? (friends.friends.length ? "Tous mes proches" : "Ajouter des proches") : "Voir ce qu'écoutent mes proches" }}
       </button>
     </nav>
+    </div>
 
     <nav class="section playlists" aria-label="Playlists">
       <p class="section-title">
@@ -138,9 +126,10 @@ function newPlaylist() {
         type="button"
         class="nav-item"
         :class="{ active: ui.route.name === 'playlist' && ui.route.id === p.id }"
+        :aria-current="ui.route.name === 'playlist' && ui.route.id === p.id ? 'page' : undefined"
         @click="ui.go({ name: 'playlist', id: p.id })"
       >
-        <PlaylistCover :name="p.name" :theme="p.theme" :styling="p.style" :track-ids="p.track_ids" :radius="4" mini class="pl-thumb" />
+        <PlaylistCover :name="p.name" :theme="p.theme" :styling="p.style" :track-ids="p.track_ids" mini class="pl-thumb" />
         <span class="ellipsis">{{ p.name }}</span>
       </button>
       <p v-if="!playlists.items.length" class="empty">Aucune playlist pour l'instant.</p>
@@ -153,7 +142,7 @@ function newPlaylist() {
           Analyse de la bibliothèque<span v-if="progress !== null"> · {{ progress }} %</span>
         </span>
       </div>
-      <button v-if="avis.isAdmin" type="button" class="nav-item" :class="{ active: ui.route.name === 'avis' }" @click="ui.go({ name: 'avis' })">
+      <button v-if="avis.isAdmin" type="button" class="nav-item" :class="{ active: ui.route.name === 'avis' }" :aria-current="ui.route.name === 'avis' ? 'page' : undefined" @click="ui.go({ name: 'avis' })">
         <Icon name="check" :size="17" class="ico" />
         Avis reçus
         <span v-if="avis.fresh" class="badge">{{ avis.fresh }}</span>
@@ -162,12 +151,12 @@ function newPlaylist() {
         <Icon name="lyrics" :size="17" class="ico" />
         Un avis ?
       </button>
-      <button type="button" class="nav-item" :class="{ active: ui.route.name === 'settings' || ui.route.name === 'appearance' }" @click="ui.go({ name: 'settings' })">
+      <button type="button" class="nav-item" :class="{ active: ui.route.name === 'settings' || ui.route.name === 'appearance' }" :aria-current="ui.route.name === 'settings' || ui.route.name === 'appearance' ? 'page' : undefined" @click="ui.go({ name: 'settings' })">
         <Icon name="settings" :size="17" class="ico" />
         Réglages
       </button>
       <div class="foot-row">
-        <button type="button" class="nav-item" :class="{ active: ui.route.name === 'profile' }" @click="ui.go({ name: 'profile' })">
+        <button type="button" class="nav-item" :class="{ active: ui.route.name === 'profile' }" :aria-current="ui.route.name === 'profile' ? 'page' : undefined" @click="ui.go({ name: 'profile' })">
           <span v-if="appearance.settings.profile.avatar" class="me"><img :src="appearance.assetUrl(appearance.settings.profile.avatar)" alt="" /></span>
           <Icon v-else name="user" :size="17" class="ico" />
           <span class="me-name">{{ appearance.settings.profile.name || "Mon profil" }}</span>
@@ -188,33 +177,21 @@ function newPlaylist() {
 
 <style scoped>
 .sidebar {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 3fr) minmax(72px, 2fr) auto;
+  gap: 0;
   min-height: 0;
-  overflow-y: auto;
-  padding: 14px 10px 10px;
+  overflow: hidden;
+  padding: 16px 10px 10px;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--separator);
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 8px 18px;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  flex: none;
-}
-.brand-mark {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  color: var(--accent);
+.sidebar-main {
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 2px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 .search {
   display: flex;
@@ -279,18 +256,24 @@ function newPlaylist() {
   white-space: nowrap;
 }
 .playlists {
-  flex: 1;
-  min-height: 64px;
+  min-height: 72px;
+  margin: 0 0 10px;
+  padding: 9px 0 8px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--separator);
 }
 .section-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin: 0 10px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
 }
 .title-actions {
   display: flex;
@@ -299,10 +282,10 @@ function newPlaylist() {
 .add {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   background: none;
   color: var(--text-2);
 }
@@ -315,15 +298,17 @@ function newPlaylist() {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: 40px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   background: none;
   text-align: left;
   font-size: 13.5px;
   min-width: 0;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
 }
+.nav-item:active { transform: scale(0.985); }
 .nav-item:hover {
   background: var(--bg-hover);
 }
@@ -367,6 +352,7 @@ function newPlaylist() {
   flex-direction: column;
   gap: 6px;
   padding-top: 8px;
+  padding-bottom: var(--safe-bottom);
   border-top: 1px solid var(--separator);
 }
 .foot-row {

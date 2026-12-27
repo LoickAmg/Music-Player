@@ -19,7 +19,7 @@ function play() {
   <div class="album-card">
     <div class="cover-wrap">
       <button type="button" class="cover" :aria-label="`Ouvrir ${album.title}`" @click="ui.go({ name: 'album', key: album.key })">
-        <Artwork :track="album.coverTrack" :label="album.title" :radius="12" />
+        <Artwork :track="album.coverTrack" :label="album.title" />
       </button>
       <button type="button" class="play" :aria-label="`Lire ${album.title}`" @click="play">
         <Icon name="play" :size="16" />
@@ -43,13 +43,13 @@ function play() {
   padding: 0;
   border: 0;
   background: none;
-  border-radius: var(--radius);
-  transition: transform 0.25s var(--ease);
+  transition: transform 0.18s var(--ease);
 }
 @media (hover: hover) {
   .cover:hover { transform: translateY(-2px); }
   .cover:hover :deep(.art) { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }
 }
+.cover:active { transform: scale(0.985); }
 .play {
   position: absolute;
   right: 10px;
@@ -64,7 +64,7 @@ function play() {
   color: var(--on-accent);
   opacity: 0;
   transform: scale(0.9);
-  transition: opacity 0.2s, transform 0.2s var(--ease), background 0.2s;
+  transition: opacity 0.16s var(--ease), transform 0.16s var(--ease), background 0.16s;
 }
 .cover-wrap:hover .play, .cover-wrap:focus-within .play {
   opacity: 1;

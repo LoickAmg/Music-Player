@@ -197,7 +197,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           <Visualizer v-if="visuals.visualizer && artStyle === 'vinyl' && !player.isPaused" class="ring-viz" shape="ring" :inner="0.33" />
           <VinylArt v-if="artStyle === 'vinyl'" :track="track" :playing="!player.isPaused" />
           <CdCase v-else-if="artStyle === 'cd'" :track="track" :playing="!player.isPaused" />
-          <Artwork v-else :track="track" :radius="12" eager class="hero-art" :class="{ paused: player.isPaused }" />
+          <Artwork v-else :track="track" eager class="hero-art" :class="{ paused: player.isPaused }" />
         </div>
         <div class="meta">
           <div class="meta-text">
@@ -253,7 +253,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
       <!-- Paroles sur téléphone : petite pochette, titre et artiste en haut (comme Apple
            Music) ; un appui revient à la grande pochette. -->
       <button v-if="narrow && showLyrics" type="button" class="m-head" aria-label="Afficher la pochette" @click="showLyrics = false">
-        <Artwork :track="track" :radius="8" eager class="m-head-art" />
+        <Artwork :track="track" eager class="m-head-art" />
         <span class="m-head-text">
           <span class="t">{{ track.title }}</span>
           <span class="a">{{ track.artist }}</span>

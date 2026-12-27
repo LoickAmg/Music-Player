@@ -55,8 +55,8 @@ let settingsScroller: HTMLElement | null = null;
 let scrollFrame = 0;
 function updateGroup() {
   if (!settingsScroller) return;
-  const compact = window.matchMedia("(max-width: 900px), (pointer: coarse) and (max-width: 1100px)").matches;
-  const top = settingsScroller.getBoundingClientRect().top + (compact ? 150 : 90);
+  const touchLayout = window.matchMedia("(max-width: 760px), (pointer: coarse) and (max-width: 1100px)").matches;
+  const top = settingsScroller.getBoundingClientRect().top + (touchLayout ? 150 : 90);
   let current = groups[0].id;
   for (const group of groups) {
     const section = document.getElementById(group.id);
@@ -514,23 +514,31 @@ const shortcuts = [
   color: var(--text-2);
 }
 .settings {
-  max-width: 1480px;
+  max-width: 1360px;
   margin: 0 auto;
 }
 .settings-heading {
   position: relative;
-  margin-bottom: 24px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--separator);
+  display: flex;
+  align-items: end;
+  min-height: clamp(130px, 17vh, 190px);
+  margin: -12px 0 30px;
+  padding: 24px clamp(20px, 3vw, 42px);
+  border: 1px solid var(--separator);
+  border-radius: 4px;
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--bg-elevated) 88%, transparent), color-mix(in srgb, var(--bg-elevated) 36%, transparent)),
+    repeating-linear-gradient(135deg, transparent 0 44px, rgba(var(--fg-rgb), 0.035) 44px 45px),
+    var(--bg-content);
 }
 .settings-heading :deep(.page-heading) { margin-bottom: 0; }
 .settings-heading::after {
   content: "";
   position: absolute;
   left: 0;
-  bottom: -1px;
-  width: 54px;
-  height: 3px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
   background: var(--accent);
   clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
 }
@@ -547,25 +555,27 @@ const shortcuts = [
 .settings-description { margin: 0; color: var(--text-2); font-size: 15px; }
 .settings-layout {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: 218px minmax(0, 1fr);
   align-items: start;
-  gap: clamp(20px, 3vw, 44px);
+  gap: clamp(28px, 4vw, 64px);
 }
 .settings-nav {
   position: sticky;
   top: 20px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+  padding: 12px 0;
+  border-top: 1px solid var(--separator);
 }
 .settings-nav button {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: 46px;
+  padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 3px;
   background: transparent;
   color: var(--text-2);
   text-align: left;
@@ -574,31 +584,37 @@ const shortcuts = [
 }
 .settings-nav button:hover { background: var(--bg-hover); color: var(--text); }
 .settings-nav button.active {
-  background: var(--accent-soft);
-  color: var(--text);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
   font-weight: 650;
 }
-.settings-nav button.active svg { color: var(--accent); }
-.settings-content { min-width: 0; max-width: 1000px; }
+.settings-nav button.active svg { color: var(--on-accent); }
+.settings-content { width: min(100%, 880px); min-width: 0; }
 .settings-select { display: none; }
 .settings-content .section-card {
   scroll-margin-top: 24px;
-  margin-bottom: 12px;
-  padding: clamp(18px, 2vw, 28px);
-  background: var(--bg-elevated);
+  margin-bottom: 18px;
+  padding: clamp(22px, 2.5vw, 36px);
+  background: color-mix(in srgb, var(--bg-elevated) 74%, var(--bg-content));
   box-shadow: none;
   border: 1px solid var(--separator);
+  border-radius: 4px;
+  border-top: 2px solid color-mix(in srgb, var(--accent) 56%, var(--separator));
 }
 .settings-content .section-card > h2 {
   margin: 0 0 14px;
-  font-size: 18px;
-  letter-spacing: -0.025em;
+  font-size: 20px;
+  letter-spacing: -0.035em;
+}
+.settings-content .section-card > p.muted {
+  max-width: 76ch;
+  line-height: 1.6;
 }
 .settings-content .section-card > h2 svg {
   box-sizing: content-box;
   padding: 7px;
-  border-radius: var(--radius-sm);
+  border-radius: 3px;
   background: var(--accent-soft);
 }
 .custom-card { border-left: 3px solid var(--accent) !important; }
@@ -633,13 +649,13 @@ const shortcuts = [
   background: linear-gradient(115deg, var(--swatch-bg) 0 52%, var(--swatch-surface) 52% 78%, var(--swatch-accent) 78%);
 }
 .theme-current { margin: 6px 0 0; color: var(--text-2); font-size: 12px; }
-@media (max-width: 900px), (pointer: coarse) and (max-width: 1100px) {
+@media (max-width: 1080px), (pointer: coarse) and (max-width: 1100px) {
   .settings-layout { display: block; }
-  .settings-heading { margin-bottom: 16px; padding-bottom: 16px; }
+  .settings-heading { min-height: 112px; margin: -8px 0 20px; padding: 18px; }
   .settings-nav { display: none; }
   .settings-select {
     position: sticky;
-    top: calc(var(--safe-top) + 60px);
+    top: 12px;
     z-index: 10;
     display: flex;
     align-items: center;
@@ -656,13 +672,16 @@ const shortcuts = [
     min-height: 40px;
     padding: 0 12px;
     border: 1px solid var(--separator);
-    border-radius: var(--radius-sm);
+    border-radius: 3px;
     background: var(--bg-elevated);
     color: var(--text);
   }
   .settings-content { max-width: none; }
   .theme-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-content .section-card { scroll-margin-top: calc(var(--safe-top) + 120px); }
+}
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1100px) {
+  .settings-select { top: calc(var(--safe-top) + 60px); }
 }
 .path {
   margin: 0 0 2px;

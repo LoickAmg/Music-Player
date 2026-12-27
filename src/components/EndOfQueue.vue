@@ -66,7 +66,7 @@ async function choose(s: Suggestion) {
     <div class="grid">
       <button v-for="s in suggestions" :key="s.id" type="button" class="card" @click="choose(s)">
         <span class="art">
-          <Artwork :track="library.byId(s.trackIds[0])" :radius="6" />
+          <Artwork :track="library.byId(s.trackIds[0])" />
           <span class="badge"><Icon :name="s.icon" :size="13" /></span>
         </span>
         <span class="text">

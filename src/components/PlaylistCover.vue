@@ -23,7 +23,7 @@ const props = withDefaults(
     /** Morceaux de la playlist (jaquette faite de leurs pochettes). */
     trackIds?: string[] | null;
   }>(),
-  { theme: null, styling: null, imageUrl: null, radius: 10, mini: false, trackIds: null },
+  { theme: null, styling: null, imageUrl: null, radius: 0, mini: false, trackIds: null },
 );
 
 const appearance = useAppearanceStore();

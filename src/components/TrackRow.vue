@@ -68,7 +68,7 @@ async function toggleLike() {
         <span v-else class="num">{{ track.track_no ?? index + 1 }}</span>
       </template>
       <div v-else class="thumb">
-        <Artwork :track="track" :radius="4" />
+        <Artwork :track="track" />
         <span v-if="ui.selecting" class="check" :class="{ on: selected }" aria-hidden="true"><Icon v-if="selected" name="check" :size="14" /></span>
         <span v-if="isCurrent && !player.isPaused" class="bars over"><i /><i /><i /></span>
       </div>

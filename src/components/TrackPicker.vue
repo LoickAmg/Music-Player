@@ -274,7 +274,7 @@ const resultLabel = computed(() => {
               @keydown.enter.prevent="toggleTrack(item, index, $event)"
             >
               <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span>
-              <div class="thumb"><Artwork :track="item" :radius="5" /></div>
+              <div class="thumb"><Artwork :track="item" /></div>
               <div class="text">
                 <span class="t">{{ item.title }}</span>
                 <span class="s">{{ item.artist }}<template v-if="item.album !== 'Album inconnu'"> · {{ item.album }}</template></span>
@@ -300,7 +300,7 @@ const resultLabel = computed(() => {
               <span class="check" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path :d="groupState(item) === 'some' ? 'M7 12h10' : 'M6 12.5l4 4 8-9'" /></svg>
               </span>
-              <div class="thumb big"><Artwork :track="item.cover" :label="item.title" :radius="tab === 'artists' ? 999 : 6" /></div>
+              <div class="thumb big"><Artwork :track="item.cover" :label="item.title" /></div>
               <div class="text">
                 <span class="t">{{ item.title }}</span>
                 <span class="s">{{ tab === "albums" ? `${item.subtitle} · ${item.tracks.length} morceau${item.tracks.length > 1 ? "x" : ""}` : item.subtitle }}</span>

@@ -21,11 +21,39 @@ conservés sur les plateformes prises en charge.
 
 Les transitions restent courtes et le mode de mouvement réduit est respecté.
 
+### Rythme et navigation persistante
+
+Les pages partagent une grille d'espacement régulière : les commandes gardent une zone
+de toucher distincte, les descriptions ne collent ni aux titres ni aux icônes, et les
+groupes d'actions se replient avant de réduire la taille des libellés. Les marges de page
+s'adaptent à la largeur, avec une largeur de lecture plafonnée sur les grands écrans.
+La barre latérale garde sa marque et ses réglages en place ; ses playlists ont leur propre
+zone défilante afin qu'une grande bibliothèque ne les repousse pas hors de la fenêtre.
+« Vocaux » reste accessible lorsque cette page est déjà ouverte, sans occuper la
+navigation courante ni l'accueil.
+
+Les nouvelles références vidéo montrent une liste dense sans recouvrir les dernières
+lignes, une bascule claire entre liste et grille d'albums, et un lecteur mobile centré
+sur la pochette, le titre et la progression. Les commandes secondaires d'une collection
+restent groupées pour éviter qu'une icône isolée ne se retrouve en bout de ligne. Les commandes et panneaux de détails restent
+séparés par fonction ; le contenu scrollable conserve une marge sous les barres fixes.
+Ces références guident la hiérarchie et les espacements sans reprendre leurs logos,
+textes ou éléments de marque.
+
 Les en-têtes de collection et de suivi utilisent `PageHeading.vue` avec une catégorie,
 un titre, une description facultative et des actions. Sur petit écran, les actions
 passent sous le titre. `EmptyState.vue` présente les états vides avec une explication
 et, si utile, une action directe. Les pages d’album et de playlist conservent la
 pochette comme élément principal et adaptent leurs commandes à la largeur disponible.
+
+Les jaquettes de morceaux, d’albums et de playlists restent carrées, y compris dans les listes et les
+lecteurs. Les avatars d’artistes peuvent rester circulaires via leur conteneur. Les coins
+arrondis sont réservés aux commandes et panneaux. Les écrans mobiles placent la navigation
+et les actions principales dans la zone facile à atteindre. Les textes d’aide des réglages
+gardent une largeur de lecture modérée. Les images se chargent à l’approche de l’écran,
+sans bloquer le rendu. Inspiration UX issue du [guide Awwwards sur les apps
+installées](https://pwa-book.awwwards.com/chapter-5) et son [chapitre sur la continuité
+et les états hors ligne](https://pwa-book.awwwards.com/chapter-6).
 
 Le lecteur privilégie les pochettes et les titres. Les surfaces restent sobres, les
 actions principales utilisent l'accent et les séparateurs délimitent les listes.
