@@ -14,6 +14,14 @@ describe("chips de filtre par genre", () => {
     expect(topGenres([g(null), g(null)])).toEqual([]);
   });
 
+  it("s'arrête à 6 genres par défaut et compte chaque casse séparément", () => {
+    const many = ["A", "B", "C", "D", "E", "F", "G"].map(g);
+    expect(topGenres(many)).toHaveLength(6);
+    // Deux morceaux « rock » et « Rock » ne forment pas le même filtre : c'est le tri
+    // exact qui s'applique aussi au filtrage (voir filterByGenre).
+    expect(topGenres([g("rock"), g("Rock"), g("rock")])).toEqual(["rock", "Rock"]);
+  });
+
   it("filtre sur le genre exact, blancs autour ignorés, sans toucher à la liste d'origine", () => {
     const list = [g("Rock"), g(" Jazz "), g("Pop"), g(null)];
     expect(filterByGenre(list, "Jazz")).toHaveLength(1);

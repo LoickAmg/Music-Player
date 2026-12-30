@@ -39,5 +39,5 @@ export function buildSpeedItems(playlists: readonly Playlist[], albums: readonly
     });
   }
 
-  return items.slice(0, limit);
+  return items;
 }

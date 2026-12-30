@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useFriendsStore } from "@/stores/friends";
 import { useUiStore, type Route } from "@/stores/ui";
+import { isActiveTab, type MobileTab } from "@/lib/mobileTabs";
 import MiniPlayer from "./MiniPlayer.vue";
 import Icon from "./Icon.vue";
 
@@ -19,21 +20,21 @@ const TABS: { route: Route; label: string; icon: string }[] = [
 const friends = useFriendsStore();
 /** Messages non lus et demandes reçues. */
 const pending = computed(() => friends.unreadTotal + friends.incoming.length);
+/** Annonce correctement au pluriel pour les lecteurs d'écran. */
+const pendingLabel = computed(() =>
+  pending.value <= 1 ? "1 message ou demande non lu" : `${pending.value} messages ou demandes non lus`,
+);
 
 function active(route: Route) {
-  const name = ui.route.name;
-  // « Bibliothèque » est actif pour Albums, Artistes, Morceaux, Favoris, Stats, Télécharger
-  if (route.name === "songs") {
-    return ["songs", "albums", "album", "artists", "favorites", "stats", "download"].includes(name);
-  }
-  if (route.name === "playlists") return name === "playlists" || name === "playlist";
-  // « Profil » regroupe aussi les pages atteintes depuis le profil ou les réglages :
-  // sinon aucun onglet n'est marqué actif (perte de aria-current).
-  if (route.name === "profile") {
-    return ["profile", "settings", "appearance", "friends", "shared", "activity", "avis", "devices", "duplicates", "voices", "spotify"].includes(name);
-  }
-  if (route.name === "search") return name === "search";
-  return name === route.name;
+  // La table des correspondances vit dans lib/mobileTabs (testée : chaque page
+  // allume exactement un onglet).
+  return isActiveTab(route.name as MobileTab, ui.route.name);
+}
+
+/** Ouvrir un onglet : « Recherche » reprend la recherche en cours au lieu de l'effacer. */
+function go(route: Route) {
+  if (route.name === "search") ui.go({ name: "search", query: ui.search });
+  else ui.go(route);
 }
 </script>
 
@@ -42,10 +43,10 @@ function active(route: Route) {
     <!-- Mini-player interactif avec gestes tactiles -->
     <MiniPlayer />
     <nav class="tabs" aria-label="Navigation">
-      <button v-for="t in TABS" :key="t.route.name" type="button" class="tab" :class="{ on: active(t.route) }" :aria-current="active(t.route) ? 'page' : undefined" @click="ui.go(t.route)">
+      <button v-for="t in TABS" :key="t.route.name" type="button" class="tab" :class="{ on: active(t.route) }" :aria-current="active(t.route) ? 'page' : undefined" @click="go(t.route)">
         <Icon :name="t.icon" :size="21" />
         <span>{{ t.label }}</span>
-        <b v-if="t.route.name === 'profile' && pending" class="tab-badge" :aria-label="`${pending} message(s) ou demande(s)`">{{ pending }}</b>
+        <b v-if="t.route.name === 'profile' && pending" class="tab-badge" :aria-label="pendingLabel">{{ pending }}</b>
       </button>
     </nav>
   </div>

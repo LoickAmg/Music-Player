@@ -142,8 +142,8 @@ function onProgressKey(e: KeyboardEvent) {
       @click="onProgressClick"
       @keydown="onProgressKey"
     />
-    <!-- Indicateur de swipe (visible brièvement au toucher) -->
-    <span class="mini-hint" :class="{ visible: isDragging }">↑</span>
+    <!-- Indicateur de swipe vers le haut (visible pendant le geste vertical seulement) -->
+    <span class="mini-hint" :class="{ visible: isDragging && touchDeltaY < -8 && Math.abs(touchDeltaY) > Math.abs(touchDeltaX) }">↑</span>
   </div>
 </template>
 
@@ -154,8 +154,8 @@ function onProgressKey(e: KeyboardEvent) {
   align-items: center;
   gap: 10px;
   margin: 8px 8px 0;
-  /* Le bas de la carte est une bande vide réservée au seek : 24 px de doigt, la barre
-     visible ne faisant que 3 px. */
+  /* Le bas de la carte est une bande vide réservée au seek : 16 px de doigt sous le
+     contenu, la barre visible ne faisant que 3 px. */
   padding: 7px 8px 16px;
   border-radius: 12px;
   background: var(--bg-elevated);
@@ -222,14 +222,14 @@ function onProgressKey(e: KeyboardEvent) {
   height: 34px;
   color: var(--text-3);
 }
-/* La bande de seek occupe les 24 px vides sous le contenu (le contenu est statique :
-   la bande passe au-dessus, les boutons — en position — restent au-dessus d'elle). */
+/* La bande de seek occupe exactement le padding vide sous le contenu (16 px) : elle ne
+   recouvre ni la pochette ni le nom, et les boutons — en position — restent au-dessus. */
 .mini-progress {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 24px;
+  height: 16px;
   background: linear-gradient(to bottom, transparent calc(100% - 3px), var(--accent) calc(100% - 3px));
   transform-origin: left;
   cursor: pointer;

@@ -592,9 +592,10 @@ onBeforeUnmount(() => {
 .app.mobile .content {
   padding-bottom: calc(76px + var(--safe-bottom));
 }
-/* La rangée « Bibliothèque » est hors .page : elle garde la même gouttière que les pages. */
+/* La rangée « Bibliothèque » est hors .page : elle garde la même gouttière que les pages
+   sur téléphone (expression reprise de style.css, media query « téléphone »). */
 .lib-nav-slot {
-  padding: 0 var(--page-gutter);
+  padding: 0 max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
 }
 .app.mobile.has-track .content {
   padding-bottom: calc(140px + var(--safe-bottom));

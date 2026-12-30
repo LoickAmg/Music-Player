@@ -13,6 +13,7 @@ import Artwork from "@/components/Artwork.vue";
 import FriendAvatar from "@/components/FriendAvatar.vue";
 import OnlineResults from "@/components/OnlineResults.vue";
 import Icon from "@/components/Icon.vue";
+import EmptyState from "@/components/EmptyState.vue";
 import TrackRow from "@/components/TrackRow.vue";
 
 // Résultats d'une recherche : le meilleur résultat mis en avant (artiste ou morceau, à lire
@@ -92,11 +93,12 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
   <div class="page">
     <PageHeading eyebrow="Recherche" :title="blank ? 'Recherche' : `Résultats pour « ${query} »`" />
 
-    <div v-if="blank" class="empty">
-      <Icon name="search" :size="34" />
-      <p><strong>Que voulez-vous écouter ?</strong></p>
-      <p class="muted">Un titre, un artiste, un album ou le code d'un proche.</p>
-    </div>
+    <EmptyState
+      v-if="blank"
+      icon="search"
+      title="Que voulez-vous écouter ?"
+      description="Un titre, un artiste, un album ou le code d'un proche."
+    />
 
     <template v-else>
     <div class="tabs" role="tablist" aria-label="Filtrer les résultats">

@@ -61,12 +61,11 @@ function play(index: number) {
   void player.playQueue(ids, ids[index]);
 }
 
-/** La carte « Dernier ajout » lit la liste des ajouts récents en partant du morceau
- *  qu'elle affiche — filtre actif ou non (sinon elle lançait un autre morceau). */
+/** La carte « Dernier ajout » lit les ajouts récents en partant du premier morceau
+ *  (celui qu'elle affiche) — filtre actif ou non sur la liste en dessous. */
 function playFeatured() {
   const ids = recentTracks.value.map((t) => t.id);
-  const i = recentTracks.value.findIndex((t) => t.id === featured.value?.id);
-  if (ids.length) void player.playQueue(ids, ids[Math.max(0, i)]);
+  if (ids.length) void player.playQueue(ids, ids[0]);
 }
 </script>
 

@@ -118,7 +118,9 @@ function play(item: { trackIds: string[]; type: "album" | "playlist"; id: string
   color: var(--text-3);
 }
 /* Le bouton de lecture est toujours visible au doigt : sur écran tactile il n'y a pas
-   de survol, et un bouton caché revient à ne pas pouvoir lancer depuis la grille. */
+   de survol, et un bouton caché revient à ne pas pouvoir lancer depuis la grille.
+   Masqué, il ne reçoit pas non plus les clics (un appui accidentel en bas-droite
+   lancerait la lecture) ; il redevient actif au survol, au focus et au doigt. */
 .speed-play {
   position: absolute;
   right: var(--space-1);
@@ -132,17 +134,20 @@ function play(item: { trackIds: string[]; type: "album" | "playlist"; id: string
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
   opacity: 0;
+  pointer-events: none;
   transform: scale(0.85);
   transition: opacity 150ms var(--ease), transform 150ms var(--ease);
 }
 .speed-art:hover .speed-play,
 .speed-play:focus-visible {
   opacity: 1;
+  pointer-events: auto;
   transform: scale(1);
 }
 @media (pointer: coarse) {
   .speed-play {
     opacity: 1;
+    pointer-events: auto;
     transform: scale(1);
   }
 }

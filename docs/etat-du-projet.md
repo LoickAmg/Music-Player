@@ -4,7 +4,7 @@
 
 Refonte UI/UX mobile et desktop inspirée des captures du propriétaire : barre mobile ramenée
 à 5 onglets (Bibliothèque regroupe albums/artistes/morceaux/favoris/écoute/téléchargement,
-Profil regroupe profil/réglages), mini-lecteur gestuel extrait (swipe haut = lecteur,
+Profil regroupe profil, réglages et pages proches/appareils), mini-lecteur gestuel extrait (swipe haut = lecteur,
 gauche/droite = morceau, bande de 24 px = seek), grille d'accès rapides sur l'accueil mobile,
 chips de filtre par genre, héros de playlist recentré avec halo, sidebar à sections repliables
 persistées. Build et lint OK, 6 nouveaux tests unitaires (genres, raccourcis) au vert.

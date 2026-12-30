@@ -16,6 +16,9 @@ import Icon from "@/components/Icon.vue";
 // Mon profil : photo, nom, code d'ami et raccourcis, au même endroit (ouvert par l'icône du profil).
 const appearance = useAppearanceStore();
 const friends = useFriendsStore();
+/** Messages non lus et demandes reçues : le compteur du lien « proches ». */
+const pending = computed(() => friends.unreadTotal + friends.incoming.length);
+const pendingLabel = computed(() => (pending.value <= 1 ? "1 message ou demande non lu" : `${pending.value} messages ou demandes non lus`));
 const library = useLibraryStore();
 const playlists = usePlaylistsStore();
 const favorites = useFavoritesStore();
@@ -111,7 +114,7 @@ async function copyCode() {
       <button type="button" @click="ui.go({ name: 'songs' })"><strong>{{ library.tracks.length }}</strong> morceaux</button>
       <button type="button" @click="ui.go({ name: 'playlists' })"><strong>{{ playlists.items.length }}</strong> playlists</button>
       <button type="button" @click="ui.go({ name: 'favorites' })"><strong>{{ favorites.count }}</strong> titres aimés</button>
-      <button type="button" @click="ui.go({ name: 'friends' })"><strong>{{ friends.friends.length }}</strong> proches<span v-if="friends.unreadTotal + friends.incoming.length" class="link-badge">{{ friends.unreadTotal + friends.incoming.length }}</span></button>
+      <button type="button" @click="ui.go({ name: 'friends' })"><strong>{{ friends.friends.length }}</strong> proches<span v-if="pending" class="link-badge" :aria-label="pendingLabel">{{ pending }}</span></button>
     </section>
 
     <nav class="section-card links" aria-label="Raccourcis du profil">
