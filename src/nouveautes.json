@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.21.0",
+    "date": "2026-12-30",
+    "items": [
+      "Téléphone : la barre du bas passe à 5 onglets — la Bibliothèque regroupe albums, artistes, morceaux, favoris, écoute et téléchargement, le Profil rassemble réglages et pages des proches.",
+      "Lecteur : mini-lecteur gestuel sur téléphone — glissez vers le haut pour ouvrir l’écoute, de gauche à droite pour changer de morceau, et touchez la zone en bas pour avancer dans la chanson.",
+      "Accueil : des raccourcis pour ouvrir ou lire vos playlists et albums récents en un appui, et des filtres par genre sous les ajouts récents.",
+      "Interface : héros de playlist recentré avec halo aux couleurs de la playlist, barre latérale avec recherche en premier et sections repliables, recherche plus claire quand aucun texte n’est saisi."
+    ]
+  },
+  {
     "version": "0.20.0",
     "date": "2026-12-26",
     "items": [
