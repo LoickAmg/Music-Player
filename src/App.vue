@@ -43,6 +43,7 @@ import FeedbackDialog from "@/components/FeedbackDialog.vue";
 import FriendChat from "@/components/FriendChat.vue";
 import SidePanel from "@/components/SidePanel.vue";
 import Sidebar from "@/components/Sidebar.vue";
+import LibraryNav from "@/components/LibraryNav.vue";
 import TrackMenu from "@/components/TrackMenu.vue";
 import TrackPicker from "@/components/TrackPicker.vue";
 import UpdateDialog from "@/components/UpdateDialog.vue";
@@ -106,6 +107,8 @@ const pageKey = computed(() => {
   return r.name === "album" ? `album:${r.key}` : r.name === "playlist" ? `playlist:${r.id}` : r.name === "artists" ? `artists:${r.artist ?? ""}` : r.name;
 });
 const lyrics = useLyricsStore();
+// Vues reliées par la rangée de puces « Bibliothèque » (téléphone).
+const LIBRARY_ROUTES = ["songs", "albums", "artists", "favorites", "stats", "download"];
 const ambience = useAmbienceStore();
 const updater = useUpdaterStore();
 
@@ -489,6 +492,9 @@ onBeforeUnmount(() => {
           :class="{ home: !library.root || ui.route.name === 'recent', ambient: !!player.currentTrack }"
         >
           <MobileTop v-if="ui.isMobile" />
+          <!-- Téléphone : la barre du bas n'a plus d'onglets Albums/Artistes — la rangée
+               de puces relie toutes les vues de la bibliothèque. -->
+          <LibraryNav v-if="ui.isMobile && LIBRARY_ROUTES.includes(ui.route.name)" class="lib-nav-slot" />
           <!-- Premier scan (aucun dossier encore enregistré) : l'avancement s'affiche tout de
                suite, au lieu de laisser « Bienvenue » à l'écran sans signe de vie. -->
           <div v-if="!library.root && !library.scanning" class="welcome">
@@ -585,6 +591,11 @@ onBeforeUnmount(() => {
 /* Espace réservé sous le contenu pour les onglets (+ le mini-lecteur s'il y a un morceau) */
 .app.mobile .content {
   padding-bottom: calc(76px + var(--safe-bottom));
+}
+/* La rangée « Bibliothèque » est hors .page : elle garde la même gouttière que les pages
+   sur téléphone (expression reprise de style.css, media query « téléphone »). */
+.lib-nav-slot {
+  padding: 0 max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
 }
 .app.mobile.has-track .content {
   padding-bottom: calc(140px + var(--safe-bottom));

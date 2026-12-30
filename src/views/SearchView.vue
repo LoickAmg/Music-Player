@@ -13,6 +13,7 @@ import Artwork from "@/components/Artwork.vue";
 import FriendAvatar from "@/components/FriendAvatar.vue";
 import OnlineResults from "@/components/OnlineResults.vue";
 import Icon from "@/components/Icon.vue";
+import EmptyState from "@/components/EmptyState.vue";
 import TrackRow from "@/components/TrackRow.vue";
 
 // Résultats d'une recherche : le meilleur résultat mis en avant (artiste ou morceau, à lire
@@ -31,6 +32,9 @@ watch(
 );
 
 const results = computed(() => library.search(props.query));
+/** Recherche vide (onglet « Recherche » de la barre du bas) : on montre un état d'accueil,
+ *  pas « Résultats pour « » ». */
+const blank = computed(() => !props.query.trim());
 const q = computed(() => normalize(props.query));
 const artists = computed<Artist[]>(() => {
   const wanted = new Set(results.value.artists);
@@ -87,8 +91,16 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 
 <template>
   <div class="page">
-    <PageHeading eyebrow="Recherche" :title="`Résultats pour « ${query} »`" />
+    <PageHeading eyebrow="Recherche" :title="blank ? 'Recherche' : `Résultats pour « ${query} »`" />
 
+    <EmptyState
+      v-if="blank"
+      icon="search"
+      title="Que voulez-vous écouter ?"
+      description="Un titre, un artiste, un album ou le code d'un proche."
+    />
+
+    <template v-else>
     <div class="tabs" role="tablist" aria-label="Filtrer les résultats">
       <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
         {{ t.label }}<span v-if="t.n > 0" class="n">{{ t.n }}</span>
@@ -191,6 +203,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
         <span class="person-go"><Icon name="lyrics" :size="16" /> Écrire</span>
       </button>
     </section>
+    </template>
   </div>
 </template>
 

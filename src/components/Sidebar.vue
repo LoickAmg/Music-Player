@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { remembered } from "@/lib/remember";
 import { useAppearanceStore } from "@/stores/appearance";
 import { useLibraryStore } from "@/stores/library";
 import { usePlaylistsStore } from "@/stores/playlists";
@@ -41,6 +42,23 @@ const progress = computed(() => {
 function newPlaylist() {
   ui.playlistDialog = { mode: "create" };
 }
+
+// Sections repliables pour économiser de la place — l'état est gardé d'un lancement
+// à l'autre (remembered ne stocke que des chaînes : "1" ouvert, "0" replié).
+const sectionFlags = {
+  library: remembered("mp:sidebar-biblio", "1", ["0", "1"]),
+  friends: remembered("mp:sidebar-proches", "1", ["0", "1"]),
+  playlists: remembered("mp:sidebar-playlists", "1", ["0", "1"]),
+} as const;
+type SectionKey = keyof typeof sectionFlags;
+const sections = computed(() => ({
+  library: sectionFlags.library.value === "1",
+  friends: sectionFlags.friends.value === "1",
+  playlists: sectionFlags.playlists.value === "1",
+}));
+function toggleSection(key: SectionKey) {
+  sectionFlags[key].value = sectionFlags[key].value === "1" ? "0" : "1";
+}
 </script>
 
 <template>
@@ -62,77 +80,114 @@ function newPlaylist() {
 
     <div class="sidebar-main">
     <nav class="section" aria-label="Bibliothèque">
-      <p class="section-title">Bibliothèque</p>
-      <button
-        v-for="item in nav"
-        :key="item.name"
-        type="button"
-        class="nav-item"
-        :class="{ active: ui.route.name === item.name }"
-        :aria-current="ui.route.name === item.name ? 'page' : undefined"
-        @click="ui.go({ name: item.name })"
-      >
-        <Icon :name="item.icon" :size="17" class="ico" />
-        {{ item.label }}
-      </button>
+      <div class="section-title">
+        <button
+          type="button"
+          class="section-toggle"
+          :aria-expanded="sections.library"
+          aria-controls="sec-biblio"
+          @click="toggleSection('library')"
+        >
+          <span>Bibliothèque</span>
+          <span class="chevron" :class="{ open: sections.library }" aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <div v-show="sections.library" id="sec-biblio" class="section-content">
+        <button
+          v-for="item in nav"
+          :key="item.name"
+          type="button"
+          class="nav-item"
+          :class="{ active: ui.route.name === item.name }"
+          :aria-current="ui.route.name === item.name ? 'page' : undefined"
+          @click="ui.go({ name: item.name })"
+        >
+          <Icon :name="item.icon" :size="16" class="ico" />
+          {{ item.label }}
+        </button>
+      </div>
     </nav>
 
     <nav class="section" aria-label="Proches">
-      <p class="section-title">
-        Proches
-        <span
-          v-if="friends.incoming.length + friends.unreadTotal"
-          class="badge"
-          :title="`${friends.incoming.length} demande(s), ${friends.unreadTotal} message(s) non lu(s)`"
-          >{{ friends.incoming.length + friends.unreadTotal }}</span
+      <div class="section-title">
+        <button
+          type="button"
+          class="section-toggle"
+          :aria-expanded="sections.friends"
+          aria-controls="sec-proches"
+          @click="toggleSection('friends')"
         >
-      </p>
-      <button
-        v-for="x in friends.listening.slice(0, 4)"
-        :key="x.friend.code"
-        type="button"
-        class="nav-item friend"
-        :title="`${x.friend.name} : ${x.status.title} · ${x.status.artist}`"
-        @click="ui.go({ name: 'friends' })"
-      >
-        <FriendAvatar :name="x.friend.name" :src="x.friend.avatar" :size="22" :live="x.status.playing" />
-        <span class="friend-text">
-          <span class="friend-name">{{ x.friend.name }}</span>
-          <span class="friend-track">{{ x.status.playing ? "♪ " : "❚❚ " }}{{ x.status.title }}</span>
-        </span>
-      </button>
-      <button type="button" class="nav-item" :class="{ active: ui.route.name === 'friends' }" :aria-current="ui.route.name === 'friends' ? 'page' : undefined" @click="ui.go({ name: 'friends' })">
-        <Icon name="user" :size="17" class="ico" />
-        {{ friends.enabled ? (friends.friends.length ? "Tous mes proches" : "Ajouter des proches") : "Voir ce qu'écoutent mes proches" }}
-      </button>
+          <span>
+            Proches
+            <span
+              v-if="friends.incoming.length + friends.unreadTotal"
+              class="badge"
+              :title="`${friends.incoming.length} demande(s), ${friends.unreadTotal} message(s) non lu(s)`"
+              >{{ friends.incoming.length + friends.unreadTotal }}</span
+            >
+          </span>
+          <span class="chevron" :class="{ open: sections.friends }" aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <div v-show="sections.friends" id="sec-proches" class="section-content">
+        <button
+          v-for="x in friends.listening.slice(0, 4)"
+          :key="x.friend.code"
+          type="button"
+          class="nav-item friend"
+          :title="`${x.friend.name} : ${x.status.title} · ${x.status.artist}`"
+          @click="ui.go({ name: 'friends' })"
+        >
+          <FriendAvatar :name="x.friend.name" :src="x.friend.avatar" :size="20" :live="x.status.playing" />
+          <span class="friend-text">
+            <span class="friend-name">{{ x.friend.name }}</span>
+            <span class="friend-track">{{ x.status.playing ? "♪ " : "❚❚ " }}{{ x.status.title }}</span>
+          </span>
+        </button>
+        <button type="button" class="nav-item" :class="{ active: ui.route.name === 'friends' }" :aria-current="ui.route.name === 'friends' ? 'page' : undefined" @click="ui.go({ name: 'friends' })">
+          <Icon name="user" :size="16" class="ico" />
+          {{ friends.enabled ? (friends.friends.length ? "Tous mes proches" : "Ajouter des proches") : "Voir ce qu'écoutent mes proches" }}
+        </button>
+      </div>
     </nav>
     </div>
 
     <nav class="section playlists" aria-label="Playlists">
-      <p class="section-title">
-        Playlists
+      <div class="section-title">
+        <button
+          type="button"
+          class="section-toggle"
+          :aria-expanded="sections.playlists"
+          aria-controls="sec-playlists"
+          @click="toggleSection('playlists')"
+        >
+          <span>Playlists</span>
+          <span class="chevron" :class="{ open: sections.playlists }" aria-hidden="true">▾</span>
+        </button>
         <span class="title-actions">
-          <button type="button" class="add" title="Recevoir un partage (code)" aria-label="Recevoir un partage avec un code" @click="share.receiving = true">
-            <Icon name="import" :size="14" />
+          <button type="button" class="add" title="Recevoir un partage (code)" aria-label="Recevoir un partage avec un code" @click.stop="share.receiving = true">
+            <Icon name="import" :size="13" />
           </button>
-          <button type="button" class="add" title="Nouvelle playlist" aria-label="Nouvelle playlist" @click="newPlaylist">
-            <Icon name="plus" :size="15" />
+          <button type="button" class="add" title="Nouvelle playlist" aria-label="Nouvelle playlist" @click.stop="newPlaylist">
+            <Icon name="plus" :size="14" />
           </button>
         </span>
-      </p>
-      <button
-        v-for="p in playlists.items"
-        :key="p.id"
-        type="button"
-        class="nav-item"
-        :class="{ active: ui.route.name === 'playlist' && ui.route.id === p.id }"
-        :aria-current="ui.route.name === 'playlist' && ui.route.id === p.id ? 'page' : undefined"
-        @click="ui.go({ name: 'playlist', id: p.id })"
-      >
-        <PlaylistCover :name="p.name" :theme="p.theme" :styling="p.style" :track-ids="p.track_ids" mini class="pl-thumb" />
-        <span class="ellipsis">{{ p.name }}</span>
-      </button>
-      <p v-if="!playlists.items.length" class="empty">Aucune playlist pour l'instant.</p>
+      </div>
+      <div v-show="sections.playlists" id="sec-playlists" class="section-content">
+        <button
+          v-for="p in playlists.items"
+          :key="p.id"
+          type="button"
+          class="nav-item"
+          :class="{ active: ui.route.name === 'playlist' && ui.route.id === p.id }"
+          :aria-current="ui.route.name === 'playlist' && ui.route.id === p.id ? 'page' : undefined"
+          @click="ui.go({ name: 'playlist', id: p.id })"
+        >
+          <PlaylistCover :name="p.name" :theme="p.theme" :styling="p.style" :track-ids="p.track_ids" mini class="pl-thumb" />
+          <span class="ellipsis">{{ p.name }}</span>
+        </button>
+        <p v-if="!playlists.items.length" class="empty">Aucune playlist pour l'instant.</p>
+      </div>
     </nav>
 
     <div class="foot">
@@ -142,23 +197,22 @@ function newPlaylist() {
           Analyse de la bibliothèque<span v-if="progress !== null"> · {{ progress }} %</span>
         </span>
       </div>
-      <button v-if="avis.isAdmin" type="button" class="nav-item" :class="{ active: ui.route.name === 'avis' }" :aria-current="ui.route.name === 'avis' ? 'page' : undefined" @click="ui.go({ name: 'avis' })">
-        <Icon name="check" :size="17" class="ico" />
-        Avis reçus
-        <span v-if="avis.fresh" class="badge">{{ avis.fresh }}</span>
-      </button>
-      <button type="button" class="nav-item feedback" @click="ui.feedback = true">
-        <Icon name="lyrics" :size="17" class="ico" />
-        Un avis ?
-      </button>
-      <button type="button" class="nav-item" :class="{ active: ui.route.name === 'settings' || ui.route.name === 'appearance' }" :aria-current="ui.route.name === 'settings' || ui.route.name === 'appearance' ? 'page' : undefined" @click="ui.go({ name: 'settings' })">
-        <Icon name="settings" :size="17" class="ico" />
-        Réglages
-      </button>
+      <div class="foot-actions">
+        <button v-if="avis.isAdmin" type="button" class="nav-item icon-only" :class="{ active: ui.route.name === 'avis' }" :aria-current="ui.route.name === 'avis' ? 'page' : undefined" aria-label="Avis reçus" :title="`Avis reçus${avis.fresh ? ` (${avis.fresh})` : ''}`" @click="ui.go({ name: 'avis' })">
+          <Icon name="check" :size="16" class="ico" />
+          <span v-if="avis.fresh" class="badge badge-float" aria-hidden="true">{{ avis.fresh }}</span>
+        </button>
+        <button type="button" class="nav-item icon-only" aria-label="Un avis ?" title="Un avis ?" @click="ui.feedback = true">
+          <Icon name="lyrics" :size="16" class="ico" />
+        </button>
+        <button type="button" class="nav-item icon-only" :class="{ active: ui.route.name === 'settings' || ui.route.name === 'appearance' }" :aria-current="ui.route.name === 'settings' || ui.route.name === 'appearance' ? 'page' : undefined" aria-label="Réglages" title="Réglages" @click="ui.go({ name: 'settings' })">
+          <Icon name="settings" :size="16" class="ico" />
+        </button>
+      </div>
       <div class="foot-row">
         <button type="button" class="nav-item" :class="{ active: ui.route.name === 'profile' }" :aria-current="ui.route.name === 'profile' ? 'page' : undefined" @click="ui.go({ name: 'profile' })">
           <span v-if="appearance.settings.profile.avatar" class="me"><img :src="appearance.assetUrl(appearance.settings.profile.avatar)" alt="" /></span>
-          <Icon v-else name="user" :size="17" class="ico" />
+          <Icon v-else name="user" :size="16" class="ico" />
           <span class="me-name">{{ appearance.settings.profile.name || "Mon profil" }}</span>
         </button>
         <button
@@ -168,7 +222,7 @@ function newPlaylist() {
           :aria-label="appearance.light ? 'Passer en mode sombre' : 'Passer en mode clair'"
           @click="appearance.toggleScheme()"
         >
-          <Icon :name="appearance.light ? 'moon' : 'sun'" :size="17" />
+          <Icon :name="appearance.light ? 'moon' : 'sun'" :size="16" />
         </button>
       </div>
     </div>
@@ -178,11 +232,11 @@ function newPlaylist() {
 <style scoped>
 .sidebar {
   display: grid;
-  grid-template-rows: auto minmax(0, 3fr) minmax(72px, 2fr) auto;
+  grid-template-rows: auto minmax(0, 3fr) minmax(120px, 3fr) auto;
   gap: 0;
   min-height: 0;
   overflow: hidden;
-  padding: 16px 10px 10px;
+  padding: 12px 8px 8px;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--separator);
 }
@@ -197,9 +251,9 @@ function newPlaylist() {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 36px;
+  height: 34px;
   padding: 0 9px;
-  margin: 0 4px 18px;
+  margin: 0 4px 12px;
   border-radius: 7px;
   background: rgba(var(--fg-rgb), 0.07);
   color: var(--text-2);
@@ -224,7 +278,24 @@ function newPlaylist() {
   flex-direction: column;
   gap: 1px;
   flex-shrink: 0;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
+}
+.section-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.chevron {
+  font-size: 10px;
+  color: var(--text-3);
+  transition: transform 150ms var(--ease);
+  cursor: pointer;
+}
+.chevron.open {
+  transform: rotate(0deg);
+}
+.chevron:not(.open) {
+  transform: rotate(-90deg);
 }
 .badge {
   min-width: 16px;
@@ -236,8 +307,18 @@ function newPlaylist() {
   line-height: 16px;
   text-align: center;
 }
+.badge-float {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 14px;
+}
 .friend {
-  gap: 9px;
+  gap: 8px;
 }
 .friend-text {
   display: flex;
@@ -246,19 +327,19 @@ function newPlaylist() {
   line-height: 1.2;
 }
 .friend-name {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .friend-track {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .playlists {
-  min-height: 72px;
-  margin: 0 0 10px;
-  padding: 9px 0 8px;
+  min-height: 120px;
+  margin: 0 0 8px;
+  padding: 6px 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -268,24 +349,51 @@ function newPlaylist() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 10px 6px;
+  gap: var(--space-1);
+  margin: 0 8px 4px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-2);
 }
+/* Le titre de section est un vrai bouton : focusable, annoncé avec son état replié. */
+.section-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.section-toggle:hover {
+  color: var(--text);
+}
+.section-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 .title-actions {
   display: flex;
+  align-items: center;
   gap: 2px;
 }
 .add {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: none;
   color: var(--text-2);
 }
@@ -297,14 +405,14 @@ function newPlaylist() {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 10px;
+  gap: 9px;
+  height: 34px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 7px;
   background: none;
   text-align: left;
-  font-size: 13.5px;
+  font-size: 13px;
   min-width: 0;
   transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
 }
@@ -323,7 +431,7 @@ function newPlaylist() {
   left: 0;
   top: 6px;
   bottom: 6px;
-  width: 4px;
+  width: 3px;
   background: var(--accent);
   clip-path: polygon(0 0, 100% 0, 65% 100%, 0 100%);
 }
@@ -334,7 +442,7 @@ function newPlaylist() {
 .nav-item.active .ico { color: var(--accent); }
 .pl-thumb {
   flex: none;
-  width: 20px;
+  width: 18px;
 }
 .ellipsis {
   overflow: hidden;
@@ -342,7 +450,7 @@ function newPlaylist() {
   text-overflow: ellipsis;
 }
 .empty {
-  margin: 2px 10px;
+  margin: 2px 8px;
   font-size: 12px;
   color: var(--text-3);
 }
@@ -350,10 +458,19 @@ function newPlaylist() {
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
+  gap: 4px;
+  padding-top: 6px;
   padding-bottom: var(--safe-bottom);
   border-top: 1px solid var(--separator);
+}
+.foot-actions {
+  display: flex;
+  gap: 2px;
+}
+.foot-actions .nav-item.icon-only {
+  flex: 1;
+  justify-content: center;
+  padding: 0;
 }
 .foot-row {
   display: flex;
@@ -366,8 +483,8 @@ function newPlaylist() {
 }
 .me {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   overflow: hidden;
 }
@@ -386,7 +503,7 @@ function newPlaylist() {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 4px 10px;
+  padding: 4px 8px;
   font-size: 12px;
   color: var(--text-2);
 }

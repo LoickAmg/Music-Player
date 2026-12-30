@@ -385,7 +385,7 @@ select option:checked {
 :root[data-perf="lite"] .mobile-bar {
   background: rgb(var(--bar-rgb));
 }
-:root[data-perf="lite"] .mobile-bar .mini {
+:root[data-perf="lite"] .mobile-bar .mini-player {
   background: linear-gradient(120deg, #142f69, #0c2148);
 }
 :root[data-perf="lite"] .player-bar {
@@ -403,7 +403,7 @@ select option:checked {
 :root[data-themed] .player-bar {
   background: rgba(var(--bar-rgb), 0.9);
 }
-:root[data-themed] .mobile-bar .mini {
+:root[data-themed] .mobile-bar .mini-player {
   background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent-2) 12%, transparent));
 }
 :root[data-themed] .mobile-top .search {
@@ -415,7 +415,7 @@ select option:checked {
 :root[data-themed][data-perf="lite"] .player-bar {
   background: rgb(var(--bar-rgb));
 }
-:root[data-themed][data-perf="lite"] .mobile-bar .mini {
+:root[data-themed][data-perf="lite"] .mobile-bar .mini-player {
   background: var(--bg-elevated);
 }
 
