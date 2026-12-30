@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
-import { formatCollection } from "@/lib/format";
+import { formatCollection, hueFor } from "@/lib/format";
 import type { Track } from "@/lib/types";
 import { useLibraryStore } from "@/stores/library";
 import { usePlayerStore } from "@/stores/player";
@@ -58,6 +58,9 @@ const titleFont = computed(() => {
   return st?.titleFont === "cover" && st.font ? appearance.fontStackFor(st.font) : undefined;
 });
 const duration = computed(() => tracks.value.reduce((s, t) => s + t.duration_secs, 0));
+// Teinte d'ambiance tirée du nom : le hero respire aux couleurs de la playlist sans
+// attendre le décodage d'une image.
+const hue = computed(() => hueFor(playlist.value?.name ?? ""));
 
 const editing = ref(false);
 const draft = ref("");
@@ -94,7 +97,7 @@ function share() {
 
 <template>
   <div v-if="playlist" class="page">
-    <header class="hero">
+    <header class="hero" :style="{ '--pl-h': hue }">
       <button type="button" class="cover" title="Personnaliser la jaquette" @click="ui.playlistDialog = { mode: 'edit', id: playlist.id }">
         <PlaylistCover :name="playlist.name" :theme="playlist.theme" :styling="playlist.style" :track-ids="playlist.track_ids" />
         <span class="cover-edit">Personnaliser</span>
@@ -199,7 +202,10 @@ function share() {
   padding: clamp(18px, 2.5vw, 32px);
   border: 1px solid var(--separator);
   border-radius: var(--radius-lg);
-  background: linear-gradient(115deg, var(--bg-elevated), color-mix(in srgb, var(--accent) 9%, var(--bg-content)));
+  /* Halo aux couleurs de la playlist, posé derrière la jaquette. */
+  background:
+    radial-gradient(120% 130% at 8% 115%, hsl(var(--pl-h, 220) 62% 52% / 0.22), transparent 62%),
+    linear-gradient(115deg, var(--bg-elevated), color-mix(in srgb, var(--accent) 9%, var(--bg-content)));
 }
 .cover {
   position: relative;
@@ -286,27 +292,52 @@ h1 {
   margin-top: 18px;
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1100px) {
+  /* Téléphone : héros centré façon pochette d'album — jaquette grande, halo aux
+     couleurs de la playlist au-dessus, titre et actions alignés au milieu. */
   .hero {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    text-align: left;
-    gap: 14px;
-    padding: 14px;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+    padding: 22px 14px 18px;
+    background:
+      radial-gradient(130% 70% at 50% -10%, hsl(var(--pl-h, 220) 62% 52% / 0.3), transparent 70%),
+      linear-gradient(180deg, color-mix(in srgb, var(--bg-elevated) 70%, var(--bg-content)), var(--bg-elevated));
   }
   .hero .actions {
-    justify-content: flex-start;
+    justify-content: center;
     flex-wrap: wrap;
   }
-  .action-tools { margin-left: 0; padding-left: 0; border-left: 0; }
-  .info { flex: 1 1 130px; }
-  .art,
+  .action-tools {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    justify-content: center;
+  }
+  .info {
+    flex: none;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
   .cover {
-    width: clamp(90px, 25vw, 150px);
+    width: min(58vw, 220px);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
   }
   h1,
   .title-input {
-    font-size: clamp(23px, 5vw, 34px);
+    font-size: clamp(23px, 6vw, 34px);
+  }
+  /* Le bouton principal porte l'écran : les autres restent en rangée discrète. */
+  .hero .pill-accent {
+    height: 44px;
+    padding: 0 30px;
+    font-size: 15px;
+  }
+  .sort {
+    justify-content: center;
+    width: 100%;
   }
 }
 </style>

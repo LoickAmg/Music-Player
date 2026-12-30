@@ -204,7 +204,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
             <h2>{{ track.title }}</h2>
             <p>{{ track.artist }}<template v-if="track.album !== 'Album inconnu'"> — {{ track.album }}</template></p>
           </div>
-          <button type="button" class="icon-btn like-now" aria-label="Ajouter à des playlists" title="Ajouter à des playlists" @click="ui.addToPlaylists = [track.id]">
+          <button type="button" class="icon-btn like-now like-extra" aria-label="Ajouter à des playlists" title="Ajouter à des playlists" @click="ui.addToPlaylists = [track.id]">
             <Icon name="playlist" :size="19" />
           </button>
           <button
@@ -227,13 +227,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           <button type="button" class="icon-btn" :class="{ on: player.shuffle }" aria-label="Aléatoire" @click="player.setShuffle(!player.shuffle)">
             <Icon name="shuffle" :size="20" />
           </button>
-          <SkipButton :seconds="-10" :size="24" />
+          <SkipButton class="skip-narrow" :seconds="-10" :size="24" />
           <button type="button" class="icon-btn c-big" aria-label="Précédent" @click="player.previous()"><Icon name="prev" :size="28" /></button>
           <button type="button" class="icon-btn c-play" :aria-label="player.isPaused ? 'Lire' : 'Pause'" @click="player.togglePlayPause()">
             <Icon :name="player.isPaused ? 'play' : 'pause'" :size="38" />
           </button>
           <button type="button" class="icon-btn c-big" aria-label="Suivant" @click="player.next()"><Icon name="next" :size="28" /></button>
-          <SkipButton :seconds="10" :size="24" />
+          <SkipButton class="skip-narrow" :seconds="10" :size="24" />
           <button type="button" class="icon-btn rep" :class="{ on: player.repeat !== 'off' }" :aria-label="REPEAT_LABEL[player.repeat]" @click="cycleRepeat">
             <Icon name="repeat" :size="20" />
             <span v-if="player.repeat === 'one'" class="rep-one">1</span>
@@ -773,6 +773,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   }
   .floor-viz {
     height: 16vh;
+  }
+  /* Écran étroit : on écarte le secondaire pour ne garder que l'essentiel — trois
+     commandes de lecture au lieu de cinq, et pas de doublon de réglages. Le saut de 10 s
+     reste sur grand écran ; « ajouter à des playlists » reste atteignable depuis la liste. */
+  .skip-narrow,
+  .like-extra,
+  .view-tools .icon-btn.tune {
+    display: none;
   }
   .collapse,
   .view-tools {
