@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import PageHeading from "@/components/PageHeading.vue";
 import RecapBanner from "@/components/RecapBanner.vue";
-import { computed } from "vue";
+import SpeedDial from "@/components/SpeedDial.vue";
+import { computed, ref, watch } from "vue";
 import { useLibraryStore } from "@/stores/library";
 import { usePlayerStore } from "@/stores/player";
 import { useUiStore } from "@/stores/ui";
@@ -12,6 +13,7 @@ import { useBaladeurStore } from "@/stores/baladeur";
 import TrackRow from "@/components/TrackRow.vue";
 import Artwork from "@/components/Artwork.vue";
 import { type SharedTrack, useShareStore } from "@/stores/share";
+import { filterByGenre, topGenres } from "@/lib/genres";
 import type { Track } from "@/lib/types";
 
 const library = useLibraryStore();
@@ -25,6 +27,20 @@ const baladeur = useBaladeurStore();
 // récente montrait tout un album ancien dès qu'un seul morceau y était ajouté ou retouché.
 const recentTracks = computed(() => [...library.tracks].sort((a, b) => b.added_secs - a.added_secs).slice(0, 60));
 const featured = computed(() => recentTracks.value[0] ?? null);
+
+// Chips de filtres : genres présents dans les ajouts récents, dans l'ordre de fréquence.
+// S'il n'y a qu'un seul genre (ou aucun), il n'y a rien à filtrer : pas de chips.
+const genreFilter = ref<string | null>(null);
+const genres = computed(() => topGenres(recentTracks.value));
+const shown = computed(() => filterByGenre(recentTracks.value, genreFilter.value));
+function setFilter(g: string | null) {
+  genreFilter.value = g;
+}
+// Un genre qui disparaît des ajouts récents (bibliothèque qui défile) laisserait un
+// filtre actif sans puce active et une liste vide : on retombe sur « Tous ».
+watch(genres, (g) => {
+  if (genreFilter.value && !g.includes(genreFilter.value)) genreFilter.value = null;
+});
 
 // Sons reçus ou envoyés : à portée de main, sans avoir à les chercher.
 function sharedTracks(direction: SharedTrack["direction"]) {
@@ -41,8 +57,16 @@ function playFrom(tracks: Track[], id: string) {
 }
 
 function play(index: number) {
-  const ids = recentTracks.value.map((t) => t.id);
+  const ids = shown.value.map((t) => t.id);
   void player.playQueue(ids, ids[index]);
+}
+
+/** La carte « Dernier ajout » lit la liste des ajouts récents en partant du morceau
+ *  qu'elle affiche — filtre actif ou non (sinon elle lançait un autre morceau). */
+function playFeatured() {
+  const ids = recentTracks.value.map((t) => t.id);
+  const i = recentTracks.value.findIndex((t) => t.id === featured.value?.id);
+  if (ids.length) void player.playQueue(ids, ids[Math.max(0, i)]);
 }
 </script>
 
@@ -55,7 +79,7 @@ function play(index: number) {
         <p class="eyebrow">Dernier ajout</p>
         <h2>{{ featured.title }}</h2>
         <p class="featured-artist">{{ featured.artist }}<template v-if="featured.album && featured.album !== 'Album inconnu'"> · {{ featured.album }}</template></p>
-        <button type="button" class="pill pill-accent" @click="play(0)"><Icon name="play" :size="16" /> Écouter</button>
+        <button type="button" class="pill pill-accent" @click="playFeatured"><Icon name="play" :size="16" /> Écouter</button>
       </div>
     </section>
     <div v-else class="empty-library">
@@ -64,6 +88,8 @@ function play(index: number) {
       <button type="button" class="pill pill-ghost" @click="ui.go({ name: 'download' })">Télécharger</button>
     </div>
     <RecapBanner />
+    <!-- Speed dial (téléphone) : raccourcis visuels vers albums et playlists. -->
+    <SpeedDial v-if="ui.isMobile" />
     <!-- Accès rapides (téléphone, lot 0.13.0) : ce qui ne s'atteignait que par les Réglages. -->
     <div v-if="ui.isMobile" class="quick">
       <button type="button" class="quick-tile" @click="ui.go({ name: 'download' })">
@@ -118,10 +144,26 @@ function play(index: number) {
         <h2>Morceaux</h2>
         <button type="button" class="more" @click="ui.go({ name: 'songs' })">Tout afficher</button>
       </div>
+      <!-- Filtres rapides : on trie la liste sur place, sans changer d'écran. -->
+      <div v-if="genres.length > 1" class="chips" role="group" aria-label="Filtrer par genre">
+        <button type="button" class="chip" :class="{ on: !genreFilter }" :aria-pressed="!genreFilter" @click="setFilter(null)">Tous</button>
+        <button
+          v-for="g in genres"
+          :key="g"
+          type="button"
+          class="chip"
+          :class="{ on: genreFilter === g }"
+          :aria-pressed="genreFilter === g"
+          @click="setFilter(genreFilter === g ? null : g)"
+        >
+          {{ g }}
+        </button>
+      </div>
       <div class="list">
-        <div v-for="(track, i) in recentTracks" :key="track.id" class="row">
+        <div v-for="(track, i) in shown" :key="track.id" class="row">
           <TrackRow :track="track" :index="i" striped @play="play(i)" />
         </div>
+        <p v-if="genreFilter && !shown.length" class="no-chip muted">Aucun morceau pour ce filtre.</p>
       </div>
     </section>
   </div>
@@ -213,6 +255,56 @@ h2 {
 }
 .row {
   height: 52px;
+}
+/* Chips de filtres : rangée défilante, jamais de retour à la ligne (une seconde ligne
+   volerait de la hauteur aux morceaux). */
+.chips {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex: none;
+  height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-pill);
+  background: rgba(var(--fg-rgb), 0.05);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
+}
+.chip:hover {
+  color: var(--text);
+}
+.chip:active {
+  transform: scale(0.96);
+}
+.chip.on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+}
+.no-chip {
+  margin: 6px 2px;
+  font-size: 13px;
 }
 .friends-strip {
   display: flex;
