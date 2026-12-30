@@ -31,6 +31,9 @@ watch(
 );
 
 const results = computed(() => library.search(props.query));
+/** Recherche vide (onglet « Recherche » de la barre du bas) : on montre un état d'accueil,
+ *  pas « Résultats pour « » ». */
+const blank = computed(() => !props.query.trim());
 const q = computed(() => normalize(props.query));
 const artists = computed<Artist[]>(() => {
   const wanted = new Set(results.value.artists);
@@ -87,8 +90,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 
 <template>
   <div class="page">
-    <PageHeading eyebrow="Recherche" :title="`Résultats pour « ${query} »`" />
+    <PageHeading eyebrow="Recherche" :title="blank ? 'Recherche' : `Résultats pour « ${query} »`" />
 
+    <div v-if="blank" class="empty">
+      <Icon name="search" :size="34" />
+      <p><strong>Que voulez-vous écouter ?</strong></p>
+      <p class="muted">Un titre, un artiste, un album ou le code d'un proche.</p>
+    </div>
+
+    <template v-else>
     <div class="tabs" role="tablist" aria-label="Filtrer les résultats">
       <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
         {{ t.label }}<span v-if="t.n > 0" class="n">{{ t.n }}</span>
@@ -191,6 +201,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
         <span class="person-go"><Icon name="lyrics" :size="16" /> Écrire</span>
       </button>
     </section>
+    </template>
   </div>
 </template>
 

@@ -111,7 +111,7 @@ async function copyCode() {
       <button type="button" @click="ui.go({ name: 'songs' })"><strong>{{ library.tracks.length }}</strong> morceaux</button>
       <button type="button" @click="ui.go({ name: 'playlists' })"><strong>{{ playlists.items.length }}</strong> playlists</button>
       <button type="button" @click="ui.go({ name: 'favorites' })"><strong>{{ favorites.count }}</strong> titres aimés</button>
-      <button type="button" @click="ui.go({ name: 'friends' })"><strong>{{ friends.friends.length }}</strong> proches</button>
+      <button type="button" @click="ui.go({ name: 'friends' })"><strong>{{ friends.friends.length }}</strong> proches<span v-if="friends.unreadTotal + friends.incoming.length" class="link-badge">{{ friends.unreadTotal + friends.incoming.length }}</span></button>
     </section>
 
     <nav class="section-card links" aria-label="Raccourcis du profil">
@@ -246,6 +246,17 @@ async function copyCode() {
 .stats strong {
   color: var(--text);
   font-size: 22px;
+}
+/* Messages non lus ou demandes : le compteur de l'onglet Profil a une suite ici. */
+.link-badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--danger-strong);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
 }
 .links {
   display: flex;
