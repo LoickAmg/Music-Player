@@ -107,8 +107,11 @@ function toggleSection(key: SectionKey) {
         </button>
       </div>
     </nav>
+    </div>
 
-    <nav class="section" aria-label="Proches">
+    <!-- Proches est hors de la zone qui défile : la section reste toujours visible,
+         la bibliothèque scrolle à sa place. -->
+    <nav class="section friends" aria-label="Proches">
       <div class="section-title">
         <button
           type="button"
@@ -150,7 +153,6 @@ function toggleSection(key: SectionKey) {
         </button>
       </div>
     </nav>
-    </div>
 
     <nav class="section playlists" aria-label="Playlists">
       <div class="section-title">
@@ -230,9 +232,12 @@ function toggleSection(key: SectionKey) {
 </template>
 
 <style scoped>
+/* Mise en page en colonne : recherche et pied fixes, la bibliothèque scrolle,
+   Proches reste ancré (jamais sous le pli) et les playlists ont leur propre
+   défilement borné — plus de zone « 3fr » à moitié vide. */
 .sidebar {
-  display: grid;
-  grid-template-rows: auto minmax(0, 3fr) minmax(120px, 3fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: 0;
   min-height: 0;
   overflow: hidden;
@@ -241,10 +246,18 @@ function toggleSection(key: SectionKey) {
   border-right: 1px solid var(--separator);
 }
 .sidebar-main {
-  min-height: 0;
+  flex: 1 1 auto;
+  min-height: 96px;
   overflow-y: auto;
-  padding-top: 2px;
   scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+/* Proches : hauteur naturelle, jamais coupée ; plafond de secours (avec
+   défilement interne) seulement si la fenêtre devient minuscule. */
+.friends {
+  flex: 0 0 auto;
+  max-height: 42%;
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .search {
@@ -252,8 +265,8 @@ function toggleSection(key: SectionKey) {
   align-items: center;
   gap: 7px;
   height: 34px;
-  padding: 0 9px;
-  margin: 0 4px 12px;
+  padding: 0 8px;
+  margin: 0 0 10px;
   border-radius: 7px;
   background: rgba(var(--fg-rgb), 0.07);
   color: var(--text-2);
@@ -336,8 +349,12 @@ function toggleSection(key: SectionKey) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Playlists : hauteur naturelle (plus de moitié de colonne gaspillée), bornée
+   à 34 % de la sidebar avec défilement interne au-delà. */
 .playlists {
+  flex: 0 1 auto;
   min-height: 120px;
+  max-height: 34%;
   margin: 0 0 8px;
   padding: 6px 0;
   overflow-y: auto;
@@ -519,5 +536,42 @@ function toggleSection(key: SectionKey) {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ---------------------------------------------------------------- scrollbars */
+/* Fines et invisibles au repos : le pouce n'apparaît qu'au survol de la zone
+   (pas de flèches, pas de 17 px qui bouffent la largeur). scrollbar-color
+   couvre Firefox, les pseudo-elements WebKit le navigateur Chromium/WebView2. */
+.sidebar-main,
+.friends,
+.playlists {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--fg-rgb), 0.3) transparent;
+}
+.sidebar-main::-webkit-scrollbar,
+.friends::-webkit-scrollbar,
+.playlists::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.sidebar-main::-webkit-scrollbar-track,
+.friends::-webkit-scrollbar-track,
+.playlists::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-main::-webkit-scrollbar-thumb,
+.friends::-webkit-scrollbar-thumb,
+.playlists::-webkit-scrollbar-thumb {
+  background: rgba(var(--fg-rgb), 0.3);
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background-clip: padding-box;
+}
+/* Au repos : pouce effacé (il revient dès qu'on entre dans la zone). */
+.sidebar-main:not(:hover)::-webkit-scrollbar-thumb,
+.friends:not(:hover)::-webkit-scrollbar-thumb,
+.playlists:not(:hover)::-webkit-scrollbar-thumb {
+  background: transparent;
+  background-clip: padding-box;
 }
 </style>
